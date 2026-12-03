@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase';
 interface Increase {
   id: string;
   name: string;
+  detail: string | null;
+  change_date: string | null;
   unit: string;
   previous_price: number;
   current_price: number;
@@ -14,15 +16,31 @@ interface Increase {
 type State =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ready'; hasHistory: boolean; items: Increase[] };
+  | { kind: 'ready'; hasHistory: boolean; today: string; items: Increase[] };
 
 const currency = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 6 });
 const percentFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const dayFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function changeLabel(date: string, today: string) {
+  if (date === today) return 'Изменение сегодня';
+  const yesterday = new Date(today + 'T00:00:00Z');
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  if (date === yesterday.toISOString().slice(0, 10)) return 'Изменение вчера';
+  return 'Изменение ' + dayFormat.format(new Date(date + 'T00:00:00Z'));
+}
+
+function isDay(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(value + 'T00:00:00Z'));
+}
 
 function isIncrease(value: unknown): value is Increase {
   if (!value || typeof value !== 'object') return false;
   const item = value as Partial<Increase>;
   return typeof item.id === 'string' && typeof item.name === 'string' && typeof item.unit === 'string'
+    && (item.detail === null || typeof item.detail === 'string')
+    && (item.change_date === null || isDay(item.change_date))
     && typeof item.previous_price === 'number' && Number.isFinite(item.previous_price)
     && typeof item.current_price === 'number' && Number.isFinite(item.current_price)
     && typeof item.percent === 'number' && Number.isFinite(item.percent);
@@ -43,12 +61,12 @@ export default function BestPriceDialog() {
       const { data, error } = await supabase.rpc('get_daily_price_increases')
         .abortSignal(AbortSignal.timeout(8000));
       if (id !== request.current) return;
-      if (error || typeof data?.has_history !== 'boolean'
+      if (error || typeof data?.has_history !== 'boolean' || !isDay(data.today)
         || !Array.isArray(data.items) || !data.items.every(isIncrease)) {
         setState({ kind: 'error' });
         return;
       }
-      setState({ kind: 'ready', hasHistory: data.has_history, items: data.items });
+      setState({ kind: 'ready', hasHistory: data.has_history, today: data.today, items: data.items.slice(0, 5) });
     } catch {
       if (id === request.current) setState({ kind: 'error' });
     }
@@ -70,15 +88,15 @@ export default function BestPriceDialog() {
       >
         <div className="p-5 sm:p-6">
           <div className="flex items-start justify-between gap-3">
-            <h3 id={titleId} className="font-display text-xl font-bold sm:text-2xl">Что подорожало</h3>
+            <h3 id={titleId} className="font-display text-xl font-bold sm:text-2xl">Изменения цен</h3>
             <button type="button" aria-label="Закрыть" onClick={() => dialog.current?.close()}
               className="rounded-lg p-2 text-gray-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400">
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
           <p id={descriptionId} className="mt-1 text-sm text-gray-400">
-            До пяти позиций из нашего прайса с наибольшим ростом.
-            Сравниваем с ценами на конец вчерашнего дня по Москве.
+            До пяти цен и подцен. Подорожавшие позиции выше. Если новых изменений нет,
+            показываем последнее изменение и его дату по Москве.
           </p>
           <div className="mt-5" aria-live="polite">
             {state.kind === 'loading' && <p className="text-sm text-gray-300">Проверяем цены…</p>}
@@ -90,23 +108,26 @@ export default function BestPriceDialog() {
               </>
             )}
             {state.kind === 'ready' && !state.hasHistory && (
-              <p className="text-sm text-gray-300">Данных за вчера пока нет. Сравнение появится, когда накопится история цен.</p>
+              <p className="text-sm text-gray-300">Пока нет данных за предыдущие дни. Сравнение появится, когда накопится история цен.</p>
             )}
             {state.kind === 'ready' && state.hasHistory && state.items.length === 0 && (
-              <p className="text-sm text-gray-300">По сравнению со вчерашними ценами подорожаний нет.</p>
+              <p className="text-sm text-gray-300">Среди сопоставимых цен нет позиций с ростом или без изменений.</p>
             )}
             {state.kind === 'ready' && state.items.length > 0 && (
               <ul className="divide-y divide-white/10 rounded-xl border border-white/10">
                 {state.items.map((row) => (
                   <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-3">
                     <div className="min-w-0">
-                      <p className="break-words font-semibold">{row.name}</p>
+                      <p className="break-words font-semibold">{row.detail ? row.name + ' · ' + row.detail : row.name}</p>
                       <p className="text-sm text-gray-400">
-                        {currency.format(row.previous_price)} → {currency.format(row.current_price)} {row.unit}
+                        {row.change_date && <>{currency.format(row.previous_price)} → </>}{currency.format(row.current_price)} {row.unit}
+                      </p>
+                      <p className="text-xs text-gray-400">
+                        {row.change_date ? changeLabel(row.change_date, state.today) : 'Без изменений за время наблюдения'}
                       </p>
                     </div>
-                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-sm font-bold text-emerald-300">
-                      {row.percent === 0 ? '< +0,01%' : '+' + percentFormat.format(row.percent) + '%'}
+                    <span className={'rounded-full px-2.5 py-1 text-sm font-bold ' + (row.change_date ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/10 text-gray-300')}>
+                      {!row.change_date ? '0%' : row.percent === 0 ? '< +0,01%' : '+' + percentFormat.format(row.percent) + '%'}
                     </span>
                   </li>
                 ))}
