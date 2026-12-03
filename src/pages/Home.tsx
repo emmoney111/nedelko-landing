@@ -24,6 +24,7 @@ import {
   Maximize2,
 } from 'lucide-react';
 
+import BestPriceDialog from '../components/BestPriceDialog';
 import { usePrices } from '../lib/prices';
 import {
   DEFAULT_CONTACTS,
@@ -518,6 +519,8 @@ function PricesAndMaterials({
                 цены
               </span>
             </h2>
+
+            <BestPriceDialog />
 
             <div className="bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/10 rounded-2xl overflow-hidden">
               {loading && (
