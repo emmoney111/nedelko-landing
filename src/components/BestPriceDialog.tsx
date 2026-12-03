@@ -48,7 +48,6 @@ function isIncrease(value: unknown): value is Increase {
 
 export default function BestPriceDialog() {
   const titleId = useId();
-  const descriptionId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
@@ -82,7 +81,7 @@ export default function BestPriceDialog() {
         <TrendingUp className="h-5 w-5" aria-hidden="true" />
         Проверить лучшую цену
       </button>
-      <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId}
+      <dialog ref={dialog} aria-labelledby={titleId}
         onClose={() => { ++request.current; trigger.current?.focus(); }}
         className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-zinc-950 p-0 text-white shadow-2xl backdrop:bg-black/70"
       >
@@ -94,10 +93,6 @@ export default function BestPriceDialog() {
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
-          <p id={descriptionId} className="mt-1 text-sm text-gray-400">
-            До пяти цен и подцен. Подорожавшие позиции выше. Если новых изменений нет,
-            показываем последнее изменение и его дату по Москве.
-          </p>
           <div className="mt-5" aria-live="polite">
             {state.kind === 'loading' && <p className="text-sm text-gray-300">Проверяем цены…</p>}
             {state.kind === 'error' && (
@@ -108,7 +103,7 @@ export default function BestPriceDialog() {
               </>
             )}
             {state.kind === 'ready' && !state.hasHistory && (
-              <p className="text-sm text-gray-300">Пока нет данных за предыдущие дни. Сравнение появится, когда накопится история цен.</p>
+              <p className="text-sm text-gray-300">Пока нет данных за предыдущие дни.</p>
             )}
             {state.kind === 'ready' && state.hasHistory && state.items.length === 0 && (
               <p className="text-sm text-gray-300">Среди сопоставимых цен нет позиций с ростом или без изменений.</p>
