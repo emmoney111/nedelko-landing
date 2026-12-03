@@ -16,20 +16,10 @@ interface Increase {
 type State =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ready'; hasHistory: boolean; today: string; items: Increase[] };
+  | { kind: 'ready'; hasHistory: boolean; items: Increase[] };
 
 const currency = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 6 });
 const percentFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-const dayFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-
-function changeLabel(date: string, today: string) {
-  if (date === today) return 'Изменение сегодня';
-  const yesterday = new Date(today + 'T00:00:00Z');
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-  if (date === yesterday.toISOString().slice(0, 10)) return 'Изменение вчера';
-  return 'Изменение ' + dayFormat.format(new Date(date + 'T00:00:00Z'));
-}
-
 function isDay(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
     && Number.isFinite(Date.parse(value + 'T00:00:00Z'));
@@ -60,12 +50,12 @@ export default function BestPriceDialog() {
       const { data, error } = await supabase.rpc('get_daily_price_increases')
         .abortSignal(AbortSignal.timeout(8000));
       if (id !== request.current) return;
-      if (error || typeof data?.has_history !== 'boolean' || !isDay(data.today)
+      if (error || typeof data?.has_history !== 'boolean'
         || !Array.isArray(data.items) || !data.items.every(isIncrease)) {
         setState({ kind: 'error' });
         return;
       }
-      setState({ kind: 'ready', hasHistory: data.has_history, today: data.today, items: data.items.slice(0, 5) });
+      setState({ kind: 'ready', hasHistory: data.has_history, items: data.items.slice(0, 5) });
     } catch {
       if (id === request.current) setState({ kind: 'error' });
     }
@@ -117,9 +107,9 @@ export default function BestPriceDialog() {
                       <p className="text-sm text-gray-400">
                         {row.change_date && <>{currency.format(row.previous_price)} → </>}{currency.format(row.current_price)} {row.unit}
                       </p>
-                      <p className="text-xs text-gray-400">
-                        {row.change_date ? changeLabel(row.change_date, state.today) : 'Без изменений за время наблюдения'}
-                      </p>
+                      {!row.change_date && (
+                        <p className="text-xs text-gray-400">Без изменений за время наблюдения</p>
+                      )}
                     </div>
                     <span className={'rounded-full px-2.5 py-1 text-sm font-bold ' + (row.change_date ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/10 text-gray-300')}>
                       {!row.change_date ? '0%' : row.percent === 0 ? '< +0,01%' : '+' + percentFormat.format(row.percent) + '%'}
