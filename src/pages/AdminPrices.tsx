@@ -5,7 +5,7 @@ import { usePrices, createPrice, updatePrice, deletePrice, createSubItem, update
 import type { PriceWithSubs, PriceSubItemRow } from '../lib/types';
 
 export default function AdminPrices() {
-  const { status, data: prices, error, refetch } = usePrices();
+  const { status, data: prices, error, refetch, applySavedSubItem } = usePrices();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
   const [editName, setEditName] = useState('');
@@ -103,13 +103,12 @@ export default function AdminPrices() {
     }
   };
 
-  const handleEditSubItem = async (id: string, field: keyof PriceSubItemRow, value: string) => {
-    try {
-      setActionError(null);
-      await updateSubItem(id, { [field]: value });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Ошибка редактирования');
+  const handleEditSubItem = async (id: string, patch: Pick<PriceSubItemRow, 'name' | 'price'>) => {
+    const saved = await updateSubItem(id, patch);
+    if (saved.name !== patch.name || saved.price !== patch.price) {
+      throw new Error('База не подтвердила новые значения');
     }
+    applySavedSubItem(saved);
   };
 
   const loading = status === 'loading';
@@ -289,7 +288,7 @@ export default function AdminPrices() {
                     item={item}
                     onAdd={(name, price) => handleAddSubItem(item.id, name, price)}
                     onDelete={(subId) => handleDeleteSubItem(subId)}
-                    onEdit={(subId, field, value) => handleEditSubItem(subId, field, value)}
+                    onEdit={handleEditSubItem}
                   />
                 )}
               </div>
@@ -316,7 +315,7 @@ function SubItemsEditor({
   item: PriceWithSubs;
   onAdd: (name: string, price: string) => void;
   onDelete: (subId: string) => void;
-  onEdit: (subId: string, field: keyof PriceSubItemRow, value: string) => void;
+  onEdit: (subId: string, patch: Pick<PriceSubItemRow, 'name' | 'price'>) => Promise<void>;
 }) {
   const [newSubName, setNewSubName] = useState('');
   const [newSubPrice, setNewSubPrice] = useState('');
@@ -327,26 +326,7 @@ function SubItemsEditor({
 
       {item.subItems && item.subItems.length > 0 ? (
         item.subItems.map((sub) => (
-          <div key={sub.id} className="flex items-center gap-2">
-            <input
-              type="text"
-              value={sub.name}
-              onChange={(e) => onEdit(sub.id, 'name', e.target.value)}
-              className="flex-1 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:border-accent-500 focus:outline-none transition"
-            />
-            <input
-              type="text"
-              value={sub.price}
-              onChange={(e) => onEdit(sub.id, 'price', e.target.value)}
-              className="w-20 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:border-accent-500 focus:outline-none transition"
-            />
-            <button
-              onClick={() => onDelete(sub.id)}
-              className="inline-flex items-center justify-center border border-red-500/30 hover:bg-red-500/20 text-red-400 px-2 py-2 rounded-lg transition"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
+          <SubItemRow key={sub.id} sub={sub} onEdit={onEdit} onDelete={onDelete} />
         ))
       ) : (
         <p className="text-sm text-gray-500">Пока нет подпунктов.</p>
@@ -379,5 +359,75 @@ function SubItemsEditor({
         </button>
       </div>
     </div>
+  );
+}
+
+
+function SubItemRow({
+  sub,
+  onEdit,
+  onDelete,
+}: {
+  sub: PriceSubItemRow;
+  onEdit: (id: string, patch: Pick<PriceSubItemRow, 'name' | 'price'>) => Promise<void>;
+  onDelete: (id: string) => void;
+}) {
+  const [name, setName] = useState(sub.name);
+  const [price, setPrice] = useState(sub.price);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const saving = status === 'saving';
+  const dirty = name.trim() !== sub.name || price.trim() !== sub.price;
+  const canSave = Boolean(name.trim() && price.trim() && dirty && !saving);
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!canSave) return;
+    const patch = { name: name.trim(), price: price.trim() };
+    setStatus('saving');
+    try {
+      await onEdit(sub.id, patch);
+      setName(patch.name);
+      setPrice(patch.price);
+      setStatus('saved');
+    } catch {
+      setStatus('error');
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="space-y-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          aria-label="Название подпункта"
+          value={name}
+          disabled={saving}
+          onChange={(e) => { setName(e.target.value); setStatus('idle'); }}
+          className="min-w-24 flex-1 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:border-accent-500 focus:outline-none transition"
+        />
+        <input
+          type="text"
+          aria-label="Цена подпункта"
+          value={price}
+          disabled={saving}
+          onChange={(e) => { setPrice(e.target.value); setStatus('idle'); }}
+          className="w-20 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:border-accent-500 focus:outline-none transition"
+        />
+        {dirty || saving ? (
+          <button type="submit" disabled={!canSave}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-accent-500 px-2 py-2 text-sm text-white disabled:opacity-50">
+            <Save className="w-4 h-4" />
+            {saving ? 'Сохраняю…' : 'Сохранить'}
+          </button>
+        ) : null}
+        <button type="button" aria-label="Удалить подпункт" disabled={saving}
+          onClick={() => onDelete(sub.id)}
+          className="inline-flex items-center justify-center border border-red-500/30 hover:bg-red-500/20 text-red-400 px-2 py-2 rounded-lg transition disabled:opacity-50">
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </div>
+      {status === 'saved' && <p role="status" className="text-xs text-green-400">Сохранено</p>}
+      {status === 'error' && <p role="alert" className="text-xs text-red-400">Не удалось сохранить подпункт. Изменения остались в поле, можно повторить.</p>}
+    </form>
   );
 }

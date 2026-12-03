@@ -52,7 +52,19 @@ export function usePrices() {
     fetchPrices();
   }, [fetchPrices]);
 
-  return { ...state, refetch: fetchPrices };
+  const applySavedSubItem = useCallback((saved: PriceSubItemRow) => {
+    setState((current) => {
+      if (current.status !== 'success') return current;
+      return {
+        ...current,
+        data: current.data.map((item) => item.id === saved.price_id
+          ? { ...item, subItems: item.subItems.map((sub) => sub.id === saved.id ? saved : sub) }
+          : item),
+      };
+    });
+  }, []);
+
+  return { ...state, refetch: fetchPrices, applySavedSubItem };
 }
 
 // ---- Mutations ----
@@ -88,8 +100,14 @@ export async function createSubItem(priceId: string, name: string, price: string
 }
 
 export async function updateSubItem(id: string, patch: { name?: string; price?: string }) {
-  const { error } = await supabase.from('price_sub_items').update(patch).eq('id', id);
+  const { data, error } = await supabase
+    .from('price_sub_items')
+    .update(patch)
+    .eq('id', id)
+    .select('id, price_id, name, price, sort_order')
+    .single();
   if (error) throw error;
+  return data as PriceSubItemRow;
 }
 
 export async function deleteSubItem(id: string) {
