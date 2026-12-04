@@ -492,7 +492,18 @@ function PricesAndMaterials({
               </span>
             </h2>
 
-            <BestPriceDialog />
+            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <BestPriceDialog />
+              <a
+                href="https://max.ru/join/6Vb5TMn89NPxruSRJG4lBr4Ijz3bpZ75YCsmbvxtTJw"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-sky-400/50 bg-sky-400/10 px-4 py-3 font-semibold text-sky-200 transition hover:bg-sky-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 sm:w-auto"
+              >
+                <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                Мы в MAX
+              </a>
+            </div>
 
             <div className="bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/10 rounded-2xl overflow-hidden">
               {loading && (
