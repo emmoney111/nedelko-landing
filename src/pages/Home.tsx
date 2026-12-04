@@ -26,6 +26,7 @@ import {
 
 import BestPriceDialog from '../components/BestPriceDialog';
 import { usePrices } from '../lib/prices';
+import { openingStatus, parseSchedule, readHoursInputs } from '../lib/opening-hours';
 import {
   DEFAULT_CONTACTS,
   type ContactsData,
@@ -752,19 +753,41 @@ function MiniMap({
 
 function Contacts({
   contacts,
+  hoursAvailable,
 }: {
   contacts: ContactsData;
+  hoursAvailable: boolean;
 }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    const arm = () => {
+      timer = window.setTimeout(() => {
+        setNow(new Date());
+        arm();
+      }, 60_000 - (Date.now() % 60_000));
+    };
+    const refresh = () => setNow(new Date());
+    arm();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  const hours = readHoursInputs(hoursAvailable ? contacts.hours : '');
   const addresses = [
     {
       city: 'Пятигорск',
       addr: contacts.addrPyatigorsk,
+      status: openingStatus(parseSchedule(hours.pyatigorsk), now),
       orgId: '102342237912',
       destination: '44.026777,43.118941',
     },
     {
       city: 'Минеральные Воды',
       addr: contacts.addrMinvody,
+      status: openingStatus(parseSchedule(hours.minvody), now),
       orgId: '146791875135',
       destination: '44.230487,43.122200',
     },
@@ -806,8 +829,19 @@ function Contacts({
                     </h3>
                   </div>
 
-                  <p className="text-gray-400 text-sm mb-4">
+                  <p className="text-gray-400 text-sm mb-2">
                     {address.addr}
+                  </p>
+
+                  <p className={`mb-4 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${
+                    address.status.state === 'open'
+                      ? 'bg-green-500/[0.15] text-green-200'
+                      : 'bg-white/10 text-gray-200'
+                  }`}>
+                    <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${
+                      address.status.state === 'open' ? 'bg-green-400' : 'bg-gray-400'
+                    }`} />
+                    {address.status.label}
                   </p>
 
                   <MiniMap
@@ -845,20 +879,6 @@ function Contacts({
             className="flex flex-col gap-6 reveal"
             style={{ transitionDelay: '0.15s' }}
           >
-            <div className="bg-white/[0.04] border border-white/10 rounded-2xl p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <Clock className="w-5 h-5 text-accent-500" />
-
-                <h3 className="font-display text-xl font-bold text-white">
-                  Режим работы
-                </h3>
-              </div>
-
-              <p className="text-gray-300 text-sm leading-relaxed">
-                {contacts.hours}
-              </p>
-            </div>
-
             <div className="bg-white/[0.04] border border-white/10 rounded-2xl p-6">
               <div className="flex items-center gap-2 mb-4">
                 <Phone className="w-5 h-5 text-accent-500" />
@@ -1107,7 +1127,7 @@ export default function Home() {
 
         <Advantages />
 
-        <Contacts contacts={contacts} />
+        <Contacts contacts={contacts} hoursAvailable={!contactsLoading && !contactsError} />
 
         <CTA contacts={contacts} />
       </main>
