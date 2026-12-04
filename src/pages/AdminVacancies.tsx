@@ -1,8 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { Briefcase, Plus } from 'lucide-react';
 import AdminLayout from './AdminLayout';
-import { useAuth } from '../hooks/useAuth';
 import { adminClient } from '../lib/admin-session';
 import { VACANCY_COLUMNS, type Vacancy, type VacancyDraft } from '../lib/vacancies';
 
@@ -11,21 +9,13 @@ const fieldClass = 'mt-2 w-full rounded-xl border border-white/15 bg-black/50 px
 const buttonClass = 'rounded-xl border border-white/20 px-4 py-2 text-sm font-medium disabled:opacity-50';
 
 export default function AdminVacancies() {
-  const { vacanciesAdmin, checking, logout } = useAuth();
-
   return (
     <AdminLayout>
       <h1 className="mb-2 flex items-center gap-3 font-display text-3xl font-bold">
         <Briefcase className="h-7 w-7 text-accent-500" aria-hidden="true" />
         Вакансии
       </h1>
-      {checking ? <p className="text-gray-400">Проверяем доступ…</p> : vacanciesAdmin ? <VacancyEditor /> : (
-        <div className="mt-4 max-w-xl rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-          <p>Публиковать вакансии может только администратор с защищённым доступом.</p>
-          <p className="mt-2 text-sm text-gray-400">Войдите с новым паролем через обычный вход в админку.</p>
-          <Link to="/login" onClick={logout} className="mt-4 inline-block underline">Перейти ко входу</Link>
-        </div>
-      )}
+      <VacancyEditor />
     </AdminLayout>
   );
 }

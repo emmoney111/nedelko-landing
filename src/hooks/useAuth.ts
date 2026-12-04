@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AUTH_CONFIG, AUTH_STORAGE_KEY } from '../config/auth';
 import { adminClient, VACANCY_ADMIN_LOGIN } from '../lib/admin-session';
 
 export function useAuth() {
-  const [legacy, setLegacy] = useState(() => localStorage.getItem(AUTH_STORAGE_KEY) === 'true');
   const [secure, setSecure] = useState(false);
   const [checking, setChecking] = useState(true);
 
@@ -16,16 +14,10 @@ export function useAuth() {
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
-    const login = username.trim().toLowerCase();
-    // Existing site tools keep their current login. It never grants vacancy rights.
-    if (login === AUTH_CONFIG.login && password === AUTH_CONFIG.password) {
-      localStorage.setItem(AUTH_STORAGE_KEY, 'true');
-      setLegacy(true);
-      return true;
-    }
-    if (login !== AUTH_CONFIG.login && !login.includes('@')) return false;
+    const name = username.trim().toLowerCase();
+    if (name !== 'admin' && !name.includes('@')) return false;
     const { data, error } = await adminClient.auth.signInWithPassword({
-      email: login === AUTH_CONFIG.login ? VACANCY_ADMIN_LOGIN : login,
+      email: name === 'admin' ? VACANCY_ADMIN_LOGIN : name,
       password,
     });
     if (error) return false;
@@ -33,18 +25,15 @@ export function useAuth() {
       await adminClient.auth.signOut({ scope: 'local' });
       return false;
     }
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    setLegacy(false);
     setSecure(true);
     return true;
   }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    setLegacy(false);
+  const logout = useCallback(async () => {
+    const { error } = await adminClient.auth.signOut({ scope: 'local' });
+    if (error) throw error;
     setSecure(false);
-    void adminClient.auth.signOut({ scope: 'local' });
   }, []);
 
-  return { isAuthenticated: legacy || secure, vacanciesAdmin: secure, checking, login, logout };
+  return { isAuthenticated: secure, checking, login, logout };
 }
