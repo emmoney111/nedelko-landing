@@ -76,9 +76,14 @@ test('live database design: public read, admin-only writes, scoped bridge, all-o
   const value=async(table,id)=>(await db.query('select price from '+table+' where id=$1',[id])).rows[0].price;
   assert.equal((await send(msg(42,'/table',1),'wrong')).status,403);
   await send(web(43,[[copper,'800','786']],2));assert.equal(events.length,0);
-  await send(msg(42,'/table',3));const url=last('sendMessage').reply_markup.keyboard[0][0].web_app.url;
+  for(const start of ['/start','Старт']){
+    await send(msg(42,start,23));
+    assert.deepEqual(last('sendMessage').reply_markup.keyboard[0][0],{text:'Старт'});
+    assert.match(last('sendMessage').text,/До подтверждения цены не меняются/);
+  }
+  await send(msg(42,'/table',3));const url=last('sendMessage').reply_markup.keyboard[1][0].web_app.url;
   assert.equal(url,'https://nedelkolomkmv.ru/telegram-prices.html');
-  await send(msg(42,'/table',4));assert.equal(last('sendMessage').reply_markup.keyboard[0][0].web_app.url,url);
+  await send(msg(42,'/table',4));assert.equal(last('sendMessage').reply_markup.keyboard[1][0].web_app.url,url);
   await send(web(42,[[copper,'801','785']],5));assert.match(last('sendMessage').text,/изменилась/);
   await send(web(42,[[copper,'801','786'],[sub,'760','751']],6));assert.match(last('sendMessage').text,/Медь \/ Микс: 751 → 760/);
   const stale=last('sendMessage').reply_markup.inline_keyboard[0][0].callback_data;
