@@ -66,7 +66,7 @@ export default function BestPriceDialog() {
       <button
         type="button" ref={trigger} aria-haspopup="dialog"
         onClick={() => { dialog.current?.showModal(); void load(); }}
-        className="mb-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-accent-500/60 bg-accent-500/10 px-4 py-3 font-semibold text-accent-400 transition hover:bg-accent-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 sm:w-auto"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-accent-500/60 bg-accent-500/10 px-4 py-3 font-semibold text-accent-400 transition hover:bg-accent-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 sm:w-auto"
       >
         <TrendingUp className="h-5 w-5" aria-hidden="true" />
         Проверить лучшую цену
