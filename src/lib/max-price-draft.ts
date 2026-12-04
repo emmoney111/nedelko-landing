@@ -2,7 +2,6 @@ type Change = { label: string; unit: string; old_price: number; new_price: numbe
 type MaxDraft = { today: string; items: Change[] };
 
 const currency = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 6 });
-const percentFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2, signDisplay: 'always' });
 const allowed = new Set(['Медь', 'Чёрный лом (засор 6%)', 'Алюминий — Электротех', 'Алюминий — Сортовой', 'Латунь']);
 
 export function parseMaxDraft(data: unknown): MaxDraft {
@@ -35,8 +34,8 @@ export function makeMaxPost(draft: MaxDraft) {
     `📊 ИП «Неделько» • Изменения цен за ${day}`,
     '',
     ...draft.items.map((i) => {
-      const percent = i.percent ? ` (${percentFormat.format(i.percent)}%)` : '';
-      return `• ${i.label}: ${currency.format(i.old_price)} → ${currency.format(i.new_price)} ${i.unit}${percent}`;
+      const label = i.label === 'Чёрный лом (засор 6%)' ? 'Чёрный лом' : i.label;
+      return `• ${label}: ${currency.format(i.old_price)} → ${currency.format(i.new_price)} ${i.unit}`;
     }),
     '',
     'Смотреть актуальный прайс: https://nedelkolomkmv.ru/#prices',

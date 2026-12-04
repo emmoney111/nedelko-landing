@@ -2,15 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMaxPost, moscowDate, parseMaxDraft } from '../src/lib/max-price-draft.ts';
 
-test('formats copper and aluminium changes, with increases, decreases and a price link', () => {
+test('formats price changes without any percentages and keeps the price link', () => {
   const draft = parseMaxDraft({ today: '2026-12-04', items: [
     { label: 'Медь', old_price: 765, new_price: 785, unit: '₽/кг', percent: 2.61 },
+    { label: 'Чёрный лом (засор 6%)', old_price: 14, new_price: 14.5, unit: '₽/кг', percent: 3.57 },
     { label: 'Алюминий — Сортовой', old_price: 140, new_price: 129, unit: '₽/кг', percent: -7.86 },
   ] });
   const post = makeMaxPost(draft);
   assert.match(post, /Изменения цен за 4 декабря/);
-  assert.match(post, /Медь: 765 → 785 ₽\/кг \(\+2,61%\)/);
-  assert.match(post, /Сортовой: 140 → 129 ₽\/кг \(-7,86%\)/);
+  assert.match(post, /Медь: 765 → 785 ₽\/кг/);
+  assert.match(post, /Сортовой: 140 → 129 ₽\/кг/);
+  assert.match(post, /Чёрный лом: 14 → 14,5 ₽\/кг/);
+  assert.doesNotMatch(post, /%/);
   assert.match(post, /https:\/\/nedelkolomkmv\.ru\/#prices$/);
 });
 
