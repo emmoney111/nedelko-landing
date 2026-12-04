@@ -476,7 +476,7 @@ function Hero({
               className="aspect-[3/2] w-full object-cover lg:aspect-[5/6]"
             />
             <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2.5 pb-2 pt-6 text-xs font-medium text-white sm:px-4 sm:pb-3 sm:text-sm">
-              Площадка приёма
+              Пятигорск
             </figcaption>
           </figure>
         </div>
