@@ -33,35 +33,6 @@ import {
 } from '../lib/contacts';
 import type { PriceWithSubs } from '../lib/types';
 
-export interface ContactsData {
-  orgName: string;
-  addrPyatigorsk: string;
-  addrMinvody: string;
-  phone1: string;
-  phone2: string;
-  email: string;
-  hours: string;
-  whatsapp: string;
-  telegram: string;
-  max: string;
-}
-
-export const DEFAULT_CONTACTS: ContactsData = {
-  orgName: 'ИП «Неделько»',
-  addrPyatigorsk:
-    'г. Пятигорск, пос. Горячеводский, ул. Ленина 116А',
-  addrMinvody:
-    'г. Минеральные Воды, ул. Московская 23',
-  phone1: '+79280000000',
-  phone2: '+79887419359',
-  email: 'KMV-LOM@mail.ru',
-  hours:
-    'Пн–Пт 08:00–17:00, Сб 08:00–14:00, Вс — выходной',
-  whatsapp: '+79280000000',
-  telegram: '+79280000000',
-  max: '+79887419359',
-};
-
 export interface SettingsData {
   siteName: string;
   subtitle: string;
@@ -759,23 +730,21 @@ function Advantages() {
 
 function MiniMap({
   label,
-  query,
+  orgId,
 }: {
   label: string;
-  query: string;
+  orgId: string;
 }) {
-  const src = `https://maps.google.com/maps?q=${encodeURIComponent(
-    query
-  )}&z=14&output=embed`;
+  const src = `https://yandex.ru/map-widget/v1/?z=17&ol=biz&oid=${orgId}`;
 
   return (
     <div className="rounded-xl overflow-hidden border border-white/10 h-44 sm:h-48 bg-gray-900">
       <iframe
-        title={`Карта: ${label}`}
+        title={`Яндекс Карты: ${label}`}
         src={src}
-        className="w-full h-full grayscale-[40%] contrast-110"
+        className="w-full h-full border-0"
         loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
+        referrerPolicy="strict-origin-when-cross-origin"
       />
     </div>
   );
@@ -790,14 +759,14 @@ function Contacts({
     {
       city: 'Пятигорск',
       addr: contacts.addrPyatigorsk,
-      mapQuery: `Пятигорск, ${contacts.addrPyatigorsk}`,
-      mapLabel: `Пятигорск, ${contacts.addrPyatigorsk}`,
+      orgId: '102342237912',
+      destination: '44.026777,43.118941',
     },
     {
       city: 'Минеральные Воды',
       addr: contacts.addrMinvody,
-      mapQuery: `Минеральные Воды, ${contacts.addrMinvody}`,
-      mapLabel: `Минеральные Воды, ${contacts.addrMinvody}`,
+      orgId: '146791875135',
+      destination: '44.230487,43.122200',
     },
   ];
 
@@ -842,14 +811,14 @@ function Contacts({
                   </p>
 
                   <MiniMap
-                    label={address.mapLabel}
-                    query={address.mapQuery}
+                    label={`${address.city}, ${address.addr}`}
+                    orgId={address.orgId}
                   />
 
                   <div className="flex flex-col sm:flex-row gap-3 mt-4">
                     <a
-                      href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-                        address.mapQuery
+                      href={`https://yandex.ru/maps/?rtext=~${encodeURIComponent(
+                        address.destination
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"

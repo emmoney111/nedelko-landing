@@ -36,13 +36,13 @@ const FIELDS: {
     key: 'addrPyatigorsk',
     label: 'Адрес — Пятигорск',
     icon: MapPin,
-    placeholder: 'г. Пятигорск, пос. Горячеводский, ул. Ленина 116А',
+    placeholder: DEFAULT_CONTACTS.addrPyatigorsk,
   },
   {
     key: 'addrMinvody',
     label: 'Адрес — Минеральные Воды',
     icon: MapPin,
-    placeholder: 'г. Минеральные Воды, ул. Московская 23',
+    placeholder: DEFAULT_CONTACTS.addrMinvody,
   },
   {
     key: 'phone1',
