@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Recycle,
   Phone,
@@ -57,7 +58,6 @@ const NAV = [
   { id: 'materials', label: 'Материалы' },
   { id: 'advantages', label: 'Преимущества' },
   { id: 'contacts', label: 'Контакты' },
-  { id: 'vacancies', label: 'Вакансии' },
 ];
 
 const MATERIALS = [
@@ -222,8 +222,10 @@ function cleanPhone(phone: string) {
 
 function Header({
   contacts,
+  vacanciesPage = false,
 }: {
   contacts: ContactsData;
+  vacanciesPage?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -251,7 +253,7 @@ function Header({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
         <a
-          href="#hero"
+          href={vacanciesPage ? '/' : '#hero'}
           className="flex items-center gap-3 shrink-0 group"
         >
           <Recycle className="w-9 h-9 text-accent-500 group-hover:rotate-180 transition-transform duration-700" />
@@ -271,7 +273,7 @@ function Header({
           {NAV.map((item) => (
             <a
               key={item.id}
-              href={`#${item.id}`}
+              href={`${vacanciesPage ? '/' : ''}#${item.id}`}
               className={`px-2 py-2 rounded-lg text-sm font-medium transition-all duration-200 xl:px-4 ${
                 active === item.id
                   ? 'text-accent-500 bg-accent-500/10'
@@ -281,6 +283,12 @@ function Header({
               {item.label}
             </a>
           ))}
+          <Link to="/vacancies" aria-current={vacanciesPage ? 'page' : undefined}
+            className={`px-2 py-2 rounded-lg text-sm font-medium hover:bg-white/5 xl:px-4 ${
+              vacanciesPage ? 'text-accent-500' : 'text-gray-300'
+            }`}>
+            Вакансии
+          </Link>
         </nav>
 
         <div className="flex items-center gap-3">
@@ -319,7 +327,7 @@ function Header({
           {NAV.map((item) => (
             <a
               key={item.id}
-              href={`#${item.id}`}
+              href={`${vacanciesPage ? '/' : ''}#${item.id}`}
               onClick={() => setOpen(false)}
               className={`px-4 py-3 rounded-lg text-sm font-medium transition ${
                 active === item.id
@@ -330,6 +338,13 @@ function Header({
               {item.label}
             </a>
           ))}
+          <Link to="/vacancies" onClick={() => setOpen(false)} tabIndex={open ? undefined : -1}
+            aria-current={vacanciesPage ? 'page' : undefined}
+            className={`px-4 py-3 rounded-lg text-sm font-medium hover:bg-white/5 ${
+              vacanciesPage ? 'text-accent-500' : 'text-gray-300'
+            }`}>
+            Вакансии
+          </Link>
 
           <a
             href={`tel:${contacts.phone1}`}
@@ -1142,8 +1157,6 @@ export default function Home() {
 
         <Contacts contacts={contacts} hoursAvailable={!contactsLoading && !contactsError} />
 
-        <VacanciesSection phone={cleanPhone(contacts.phone1)} />
-
         <CTA contacts={contacts} />
       </main>
 
@@ -1160,6 +1173,25 @@ export default function Home() {
           Не удалось загрузить контакты
         </div>
       )}
+    </div>
+  );
+}
+
+
+export function VacanciesPage() {
+  const { data } = useContacts();
+  const contacts = data ?? DEFAULT_CONTACTS;
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-black text-white">
+      <Header contacts={contacts} vacanciesPage />
+      <main className="flex-1 pt-24">
+        <VacanciesSection phone={cleanPhone(contacts.phone1)} />
+      </main>
+      <Footer contacts={contacts} />
     </div>
   );
 }
