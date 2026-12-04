@@ -14,7 +14,7 @@ const obj=(x:unknown):Json=>x&&typeof x==='object'&&!Array.isArray(x)?x as Json:
 const id=(x:unknown)=>typeof x==='number'&&Number.isSafeInteger(x)&&x>0?String(x):'';
 const normalize=(s:string)=>s.toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s*\/\s*/g,' / ').replace(/\s+/g,' ').trim();
 const isPrice=(s:unknown):s is string=>typeof s==='string'&&price.test(s)&&Number(s.replace(',','.'))>0;
-const res=(status:number,result:string)=>Response.json({result},{status,headers:{'x-ndbot-schema':'price-live-v1'}});
+const res=(status:number,result:string)=>Response.json({result},{status,headers:{'x-ndbot-schema':'price-live-start-v2'}});
 type Draft=Record<string,{price:string,expected:string}>;
 
 function tokenOK(given:string|null,expected:string|undefined){
@@ -60,7 +60,7 @@ function parseText(cmd:string, rows:Json[]):Draft|null{
   return Object.keys(out).length?out:null;
 }
 export function makeRouter(env:Secrets,fetcher:Fetch=fetch){
-  const keyboard={keyboard:[[{text:'Таблица цен',web_app:{url:open}}],[{text:'Шаблон прайса'}]],resize_keyboard:true};
+  const keyboard={keyboard:[[{text:'Старт'}],[{text:'Таблица цен',web_app:{url:open}}],[{text:'Шаблон прайса'}]],resize_keyboard:true};
   async function tg(method:string,body:Json){
     const token=env('PRICE_TEST_TELEGRAM_TOKEN'); // Keep the existing token in its current project.
     if(!token||!/^\d+:[A-Za-z0-9_-]+$/.test(token))throw Error('token');
@@ -113,7 +113,11 @@ export function makeRouter(env:Secrets,fetcher:Fetch=fetch){
         const mid=id(msg.message_id);if(mid)await tg('editMessageText',{chat_id:actor,message_id:Number(mid),text:intro+notice}).catch(()=>undefined);
         return res(200,'ok');
       }
-      if(/^\/(start|table)$/i.test(cmd)){
+      if(/^\/start(?:\s+\S+)?$/i.test(cmd)||/^старт$/iu.test(cmd)){
+        await send(actor,'Как изменить цену:\n\n1. Нажми «Таблица цен». В ней уже стоят текущие цены.\n2. Исправь нужные строки и нажми «Проверить изменения».\n3. Проверь новые цены и нажми «Обновить цены на сайте».\n\nДо подтверждения цены не меняются.',keyboard);
+        return res(200,'ok');
+      }
+      if(/^\/table$/i.test(cmd)){
         await send(actor,'Открой «Таблица цен» под полем сообщения. Кнопка постоянная, цены загружаются с сайта при открытии.',keyboard);
         return res(200,'ok');
       }
