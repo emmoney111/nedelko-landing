@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Таблица цен · Неделько</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#111113;--card:#1b1b1f;--rule:#303034;--text:#f7f6f4;--muted:#a9a9b1;--accent:#ff8c48;--focus:#ffb786}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,40rem);margin:auto;padding:1.55rem 1rem 2rem}h1{font-size:clamp(1.7rem,8vw,2.4rem);line-height:1.05;margin:.45rem 0}.eyebrow{font-size:.77rem;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:750}.intro{margin:.65rem 0 1.3rem;color:var(--muted)}
+table{width:100%;border-spacing:0;border:1px solid var(--rule);border-radius:1rem;background:var(--card);overflow:hidden;table-layout:fixed}caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}thead th{text-transform:uppercase;font-size:.67rem;letter-spacing:.1em;color:var(--muted);background:#222227}thead th:first-child{text-align:left}th,td{text-align:left;padding:.55rem .8rem;border-bottom:1px solid var(--rule)}thead th:last-child,td:last-child{width:7.4rem}tbody th{font-weight:500;overflow-wrap:anywhere}.sub th{padding-left:1.45rem;color:#d0ced1;font-size:.9rem}.group th{font-weight:750}tbody:last-child tr:last-child>*{border-bottom:0}
+input{width:100%;min-height:44px;background:#121214;border:1px solid #44444b;border-radius:.65rem;color:var(--text);padding:.5rem;font:inherit;text-align:right}input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}input[aria-invalid="true"]{border-color:#ff7777}input::placeholder{color:#81818a}
+.actions{position:sticky;bottom:0;padding:1rem 0 calc(.45rem + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 15%)}.actions p{margin:0 0 .45rem;color:var(--muted);font-size:.84rem;min-height:1.3em}button{width:100%;min-height:48px;border:0;border-radius:.8rem;background:var(--accent);color:#17110e;font:inherit;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:default}.hint{font-size:.85rem;color:var(--muted)}[hidden]{display:none!important}
+</style></head>
+<body><main>
+<div class="eyebrow">ИП «Неделько» · Тест</div>
+<h1>Таблица цен</h1>
+<p class="intro">Впишите новые цены только в нужные строки. Остальные оставьте пустыми. Прайс на сайте не изменится.</p>
+<p id="outside" class="hint" hidden>Это просмотр. Для отправки откройте «Таблица цен» кнопкой внутри бота в Telegram.</p>
+<form id="price-form" novalidate>
+<table><caption>Тестовые цены по позициям</caption><thead><tr><th scope="col">Позиция</th><th scope="col">Новая цена, ₽/кг</th></tr></thead></table>
+<div class="actions"><p id="status" role="status" aria-live="polite">Заполнено: 0 из 25</p><button disabled type="submit">Проверить изменения</button></div>
+</form>
+</main><script>
+'use strict';
+const catalog = [{"key": "01", "group": "Медь", "label": "Медь"}, {"key": "02", "group": "Медь", "label": "Микс"}, {"key": "03", "group": "Медь", "label": "Луженая"}, {"key": "04", "group": "Медь", "label": "Колонка"}, {"key": "05", "group": "Медь", "label": "Колонка луженая"}, {"key": "06", "group": "Медь", "label": "Автопровод"}, {"key": "07", "group": "Медь", "label": "Слюда"}, {"key": "08", "group": "Алюминий", "label": "Алюминий"}, {"key": "09", "group": "Алюминий", "label": "Пищевой"}, {"key": "10", "group": "Алюминий", "label": "Электротех"}, {"key": "11", "group": "Алюминий", "label": "Сортовой"}, {"key": "12", "group": "Алюминий", "label": "Моторный"}, {"key": "13", "group": "Алюминий", "label": "Литье"}, {"key": "14", "group": "Алюминий", "label": "Диски"}, {"key": "15", "group": "Алюминий", "label": "Радиаторы"}, {"key": "16", "group": "Алюминий", "label": "Банка -4%"}, {"key": "17", "group": "Латунь", "label": "Латунь"}, {"key": "18", "group": "Латунь", "label": "Радиатор"}, {"key": "19", "group": "Нержавейка", "label": "Нержавейка"}, {"key": "20", "group": "Бронза", "label": "Бронза"}, {"key": "21", "group": "Свинец", "label": "Свинец"}, {"key": "22", "group": "Свинец", "label": "Самоплав"}, {"key": "23", "group": "Цинк", "label": "Цинк"}, {"key": "24", "group": "Цинк", "label": "Сантех"}, {"key": "25", "group": "Лом - 6% засор", "label": "Лом - 6% засор"}];
+const app=window.Telegram?.WebApp;
+const inTelegram=Boolean(app&&app.platform&&app.platform!=='unknown'&&typeof app.sendData==='function');
+document.getElementById('outside').hidden=inTelegram;
+if(inTelegram){app.ready();app.expand();}
+const form=document.getElementById('price-form'), table=form.querySelector('table'), status=document.getElementById('status'), submit=form.querySelector('button');
+const inputs=[];
+let group, body;
+for(const item of catalog){
+  if(item.group!==group){group=item.group;body=table.createTBody();}
+  const tr=body.insertRow(), name=document.createElement('th'), td=document.createElement('td'), field=document.createElement('input');
+  const main=item.label===item.group;
+  tr.className=main?'group':'sub';
+  name.scope='row';name.textContent=item.label;
+  field.type='text';field.inputMode='decimal';field.maxLength=9;field.placeholder='—';field.autocomplete='off';
+  field.setAttribute('aria-label',(main?item.label:item.group+' / '+item.label)+', новая цена');
+  tr.append(name,td);td.append(field);inputs.push([item,field]);
+}
+const numeric=/^\d{1,6}(?:[.,]\d{1,2})?$/;
+function collect(setError=false){
+  const values=[];let firstBad;
+  for(const [item,field] of inputs){
+    const value=field.value.trim();
+    const bad=Boolean(value&&(!numeric.test(value)||Number(value.replace(',','.'))<=0));
+    if(setError){if(bad)field.setAttribute('aria-invalid','true');else field.removeAttribute('aria-invalid');}
+    if(bad&&!firstBad)firstBad=field;
+    if(value&&!bad)values.push([item.key,value]);
+  }
+  return {values,firstBad};
+}
+form.addEventListener('input',()=>{
+  const {values,firstBad}=collect(true);
+  status.textContent=firstBad?'Проверьте цену в отмеченной строке.':'Заполнено: '+values.length+' из '+catalog.length;
+  submit.disabled=!inTelegram||values.length===0||Boolean(firstBad);
+});
+form.addEventListener('submit',e=>{
+  e.preventDefault(); if(!inTelegram)return;
+  const {values,firstBad}=collect(true);
+  if(firstBad){firstBad.focus();return;} if(!values.length)return;
+  submit.disabled=true;
+  try { app.sendData(JSON.stringify({version:1,changes:values})); }
+  catch { submit.disabled=false; status.textContent='Не удалось отправить. Закройте таблицу и откройте её снова через кнопку бота.'; }
+});
+</script></body></html>
