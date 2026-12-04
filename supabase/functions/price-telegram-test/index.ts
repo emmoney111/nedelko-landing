@@ -11,26 +11,52 @@ const callbackPattern = new RegExp('^([ynYN]):(' + uuid + ')$');
 
 const tableUrl = 'https://nedelkolomkmv.ru/telegram-price-test.html';
 const labels: Record<string,string> = {"01": "Медь", "02": "Медь / Микс", "03": "Медь / Луженая", "04": "Медь / Колонка", "05": "Медь / Колонка луженая", "06": "Медь / Автопровод", "07": "Медь / Слюда", "08": "Алюминий", "09": "Алюминий / Пищевой", "10": "Алюминий / Электротех", "11": "Алюминий / Сортовой", "12": "Алюминий / Моторный", "13": "Алюминий / Литье", "14": "Алюминий / Диски", "15": "Алюминий / Радиаторы", "16": "Алюминий / Банка -4%", "17": "Латунь", "18": "Латунь / Радиатор", "19": "Нержавейка", "20": "Бронза", "21": "Свинец", "22": "Свинец / Самоплав", "23": "Цинк", "24": "Цинк / Сантех", "25": "Лом - 6% засор"};
-const keyboard = { keyboard: [[{ text: 'Таблица цен', web_app: { url: tableUrl } }], [{ text: 'Шаблон прайса' }]], resize_keyboard: true };
+const tableOrigin = 'https://nedelkolomkmv.ru';
+const catalogHeaders = { 'Access-Control-Allow-Origin': tableOrigin, 'Cache-Control': 'no-store', 'Vary': 'Origin' };
+const allowedUsers = (env: Secrets) => new Set((env('PRICE_TEST_ALLOWED_IDS') ?? '').split(',').map(x => x.trim()).filter(x => /^\d+$/.test(x)));
+type DraftPrice = string | { price: string; expected: string };
+
+async function signSession(secret: string, value: string): Promise<string> {
+  const b = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', b.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signed = await crypto.subtle.sign('HMAC', key, b.encode('nd-price-table-read-v2:' + value));
+  return [...new Uint8Array(signed)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function issueSession(env: Secrets, actor: string) {
+  const secret = env('PRICE_TEST_WEBHOOK_SECRET');
+  if (!secret || secret.length < 24) throw new Error('test sessions not configured');
+  const value = actor + '.' + (Math.floor(Date.now()/1000) + 3600);
+  return value + '.' + await signSession(secret,value);
+}
+async function validSession(env: Secrets, value: unknown): Promise<boolean> {
+  if (typeof value !== 'string') return false;
+  const m = /^(\d{1,20})\.(\d{10})\.([a-f0-9]{64})$/.exec(value);
+  const secret = env('PRICE_TEST_WEBHOOK_SECRET');
+  if (!m || !secret || secret.length < 24 || !allowedUsers(env).has(m[1])) return false;
+  const now = Math.floor(Date.now()/1000), expires = Number(m[2]);
+  if (expires <= now || expires > now + 3600) return false;
+  return secretMatches(m[3],await signSession(secret,m[1]+'.'+m[2]));
+}
 const normalize = (label: string) => label.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/\s*\/\s*/g, ' / ').replace(/\s+/g,' ').trim();
 const byLabel = new Map(Object.entries(labels).map(([id,label]) => [normalize(label),id]));
 const numeric = /^\d{1,6}(?:[.,]\d{1,2})?$/;
-function parseTable(data: string): Record<string,string> | null {
+function parseTable(data: string): Record<string,DraftPrice> | null {
   if (data.length > 4096) return null;
   try {
     const x = JSON.parse(data);
-    if (x.version !== 1 || !Array.isArray(x.changes) || x.changes.length < 1 || x.changes.length > 25) return null;
-    const out: Record<string,string> = {};
+    if ((x.version !== 1 && x.version !== 2) || !Array.isArray(x.changes) || x.changes.length < 1 || x.changes.length > 25) return null;
+    const out: Record<string,DraftPrice> = {};
     for (const pair of x.changes) {
-      if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || typeof pair[1] !== 'string'
+      if (!Array.isArray(pair) || pair.length !== (x.version === 2 ? 3 : 2) || typeof pair[0] !== 'string' || typeof pair[1] !== 'string'
           || !Object.hasOwn(labels,pair[0]) || Object.hasOwn(out,pair[0]) || !numeric.test(pair[1])
           || Number(pair[1].replace(',','.')) <= 0) return null;
-      out[pair[0]] = pair[1];
+      if (x.version === 2 && (typeof pair[2] !== 'string' || pair[2].length > 100)) return null;
+      out[pair[0]] = x.version === 1 ? pair[1] : { price: pair[1], expected: pair[2] };
     }
     return out;
   } catch { return null; }
 }
-function parseTemplate(text: string): Record<string,string> | null {
+function parseTemplate(text: string): Record<string,DraftPrice> | null {
   if (text.length > 4096) return null;
   const changes = [];
   for (const line of text.split(/\r?\n/)) {
@@ -46,7 +72,7 @@ function parseTemplate(text: string): Record<string,string> | null {
 
 const asObj = (v: unknown): Json => v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {};
 const numericId = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? String(v) : '';
-const response = (status = 200, result = 'ok') => Response.json({ result }, { status, headers: { 'x-ndbot-schema': 'price-table-v1' } });
+const response = (status = 200, result = 'ok') => Response.json({ result }, { status, headers: { 'x-ndbot-schema': 'price-table-prefill-v2' } });
 
 function secretMatches(given: string | null, expected: string | undefined) {
   if (!given || !expected || expected.length < 24 || given.length !== expected.length) return false;
@@ -67,7 +93,7 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
     if (!req.ok || data.ok !== true) throw new Error('Telegram request failed');
     return data.result;
   }
-  async function rpc(method: 'prepare_bot_test_price' | 'finish_bot_test_price' | 'prepare_telegram_test_batch' | 'finish_telegram_test_batch', input: Json): Promise<Json> {
+  async function rpc(method: 'prepare_bot_test_price' | 'finish_bot_test_price' | 'prepare_telegram_test_batch' | 'finish_telegram_test_batch' | 'read_telegram_test_prices', input: Json): Promise<Json> {
     const projectUrl = env('SUPABASE_URL');
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
     if (!projectUrl || !key) throw new Error('Sandbox not configured');
@@ -83,6 +109,23 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
     return telegram('sendMessage', { chat_id: actor, text: prefix + text, ...(markup ? { reply_markup: markup } : {}) });
   }
   return async (request: Request): Promise<Response> => {
+    if (new URL(request.url).pathname.endsWith('/catalog')) {
+      const out = (status: number, body: Json) => Response.json(body,{status,headers:catalogHeaders});
+      if (request.headers.get('origin') !== tableOrigin) return out(403,{result:'denied'});
+      if (request.method === 'OPTIONS') return new Response(null,{status:204,headers:{
+        ...catalogHeaders,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type',
+      }});
+      if (request.method !== 'POST') return out(405,{result:'method'});
+      try {
+        if (Number(request.headers.get('content-length'))>1024) return out(413,{result:'oversize'});
+        const text=await request.text(); if(text.length>1024)return out(413,{result:'oversize'});
+        let payload: Json;
+        try {payload=asObj(JSON.parse(text));} catch {return out(400,{result:'bad_json'});}
+        if (!await validSession(env,payload.session)) return out(403,{result:'expired_or_denied'});
+        const prices=await rpc('read_telegram_test_prices',{});
+        return out(200,{prices});
+      } catch {return out(503,{result:'temporarily_unavailable'});}
+    }
     if (request.method !== 'POST') return response(405, 'method');
     try {
       if (new URL(request.url).pathname.endsWith('/setup') || request.headers.has('x-price-test-setup-secret')) {
@@ -116,7 +159,7 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
         await send(actor, 'Твой Telegram ID: ' + actor);
         return response();
       }
-      const allowed = new Set((env('PRICE_TEST_ALLOWED_IDS') ?? '').split(',').map(x => x.trim()).filter(x => /^\d+$/.test(x)));
+      const allowed = allowedUsers(env);
       if (!allowed.has(actor)) {
         if (isCallback) await telegram('answerCallbackQuery', { callback_query_id: callback.id, text: 'Нет доступа.' });
         else if (cmd === '/start') await send(actor, 'Доступ закрыт. Чтобы узнать свой ID, отправь /id.');
@@ -144,7 +187,9 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
         return response();
       }
       if (/^\/(?:start|table)$/i.test(cmd)) {
-        await send(actor, 'Открой «Таблица цен» под полем сообщения или возьми текстовый шаблон.', keyboard);
+        const session = await issueSession(env,actor);
+        const keyboard = { keyboard: [[{ text: 'Таблица цен', web_app: { url: tableUrl+'#session='+session } }], [{ text: 'Шаблон прайса' }]], resize_keyboard: true };
+        await send(actor, 'Открой «Таблица цен» под полем сообщения или возьми текстовый шаблон. Ссылка действует час; обновить её можно командой /table.', keyboard);
         return response();
       }
       if (/^\/template$/i.test(cmd) || cmd === 'Шаблон прайса') {
@@ -166,7 +211,8 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
           await send(actor, 'Проверь изменения:\n'+lines.join('\n'), {
             inline_keyboard: [[{text:'Подтвердить всё',callback_data:'Y:'+result.id},{text:'Отменить',callback_data:'N:'+result.id}]],
           });
-        } else if (result.status === 'invalid') await send(actor, 'Не удалось прочитать список. Открой таблицу заново.');
+        } else if (result.status === 'stale') await send(actor, 'Одна из цен изменилась после открытия таблицы. Открой её заново и проверь актуальные значения. Ничего не сохранено.');
+        else if (result.status === 'invalid') await send(actor, 'Не удалось прочитать список. Открой таблицу заново.');
         return response();
       }
       const found = /^медь\s+(\d{1,6}(?:[.,]\d{1,2})?)$/iu.exec(cmd);
