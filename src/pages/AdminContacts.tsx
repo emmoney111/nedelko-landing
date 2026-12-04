@@ -16,9 +16,14 @@ import AdminLayout from './AdminLayout';
 import {
   DEFAULT_CONTACTS,
   type ContactsData,
+  updateContacts,
+  useContacts,
 } from '../lib/contacts';
-
-import { updateContacts } from '../lib/contacts';
+import {
+  PICKUP_LOCATIONS,
+  readHoursInputs,
+  writeHoursInputs,
+} from '../lib/opening-hours';
 
 const FIELDS: {
   key: keyof ContactsData;
@@ -63,12 +68,6 @@ const FIELDS: {
     placeholder: 'KMV-LOM@mail.ru',
   },
   {
-    key: 'hours',
-    label: 'Режим работы',
-    icon: Clock,
-    placeholder: 'Пн–Пт 08:00–17:00, Сб 08:00–14:00, Вс — выходной',
-  },
-  {
     key: 'whatsapp',
     label: 'WhatsApp',
     icon: MessageCircle,
@@ -89,7 +88,22 @@ const FIELDS: {
 ];
 
 export default function AdminContacts() {
-  const [form, setForm] = useState<ContactsData>(DEFAULT_CONTACTS);
+  const { data, loading, error, reload } = useContacts();
+  if (loading || error) {
+    return (
+      <AdminLayout>
+        <p className="text-gray-300">{error ? 'Не удалось загрузить контакты.' : 'Загружаю контакты…'}</p>
+        {error && <button className="mt-4 underline" onClick={reload}>Повторить</button>}
+      </AdminLayout>
+    );
+  }
+  return <ContactsForm initial={data ?? DEFAULT_CONTACTS} />;
+}
+
+function ContactsForm({ initial }: { initial: ContactsData }) {
+  const [form, setForm] = useState(initial);
+  const [hours, setHours] = useState(() => readHoursInputs(initial.hours));
+  const [initialHours] = useState(() => readHoursInputs(initial.hours));
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -107,7 +121,11 @@ export default function AdminContacts() {
     setError('');
 
     try {
-      await updateContacts(form);
+      const hoursChanged = PICKUP_LOCATIONS.some(({ id }) =>
+        hours[id].week !== initialHours[id].week ||
+        hours[id].exceptions !== initialHours[id].exceptions
+      );
+      await updateContacts({ ...form, hours: hoursChanged ? writeHoursInputs(hours) : initial.hours });
       setSaved(true);
 
       setTimeout(() => {
@@ -207,6 +225,44 @@ export default function AdminContacts() {
             </div>
           );
         })}
+      </div>
+
+      <div className="mt-8">
+        <h2 className="flex items-center gap-2 text-xl font-bold">
+          <Clock className="w-5 h-5 text-accent-500" />
+          График пунктов
+        </h2>
+        <p className="mt-2 mb-4 text-sm text-gray-400">
+          Время московское. Укажите все дни недели, а особые даты добавьте отдельно, по одной на строку.
+        </p>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          {PICKUP_LOCATIONS.map(({ id, name }) => (
+            <fieldset key={id} className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+              <legend className="px-1 text-sm font-semibold">{name}</legend>
+              <label className="block text-sm text-gray-300">
+                Обычная неделя
+                <textarea
+                  rows={3}
+                  className="mt-2 w-full rounded-xl border border-white/10 bg-black/50 p-3 text-white"
+                  value={hours[id].week}
+                  placeholder={DEFAULT_CONTACTS.hours}
+                  onChange={(e) => setHours({ ...hours, [id]: { ...hours[id], week: e.target.value } })}
+                />
+              </label>
+              <label className="mt-3 block text-sm text-gray-300">
+                Исключения по датам
+                <textarea
+                  rows={3}
+                  className="mt-2 w-full rounded-xl border border-white/10 bg-black/50 p-3 text-white"
+                  value={hours[id].exceptions}
+                  placeholder={'31.12.2026 08:00–12:00\n01.01.2027 выходной'}
+                  onChange={(e) => setHours({ ...hours, [id]: { ...hours[id], exceptions: e.target.value } })}
+                />
+              </label>
+            </fieldset>
+          ))}
+        </div>
       </div>
     </AdminLayout>
   );
