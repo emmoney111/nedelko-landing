@@ -16,10 +16,8 @@ export interface ContactsData {
 
 export const DEFAULT_CONTACTS: ContactsData = {
   orgName: 'ИП «Неделько»',
-  addrPyatigorsk:
-    'г. Пятигорск, пос. Горячеводский, ул. Ленина 116А',
-  addrMinvody:
-    'г. Минеральные Воды, ул. Московская 23',
+  addrPyatigorsk: 'ул. Совхозная, 1',
+  addrMinvody: 'Московская, 23',
   phone1: '+79280000000',
   phone2: '+79887419359',
   email: 'KMV-LOM@mail.ru',
@@ -29,6 +27,22 @@ export const DEFAULT_CONTACTS: ContactsData = {
   telegram: '+79280000000',
   max: '+79887419359',
 };
+
+// Update the original labels without overriding later edits made in the admin.
+const LEGACY_ADDRESSES = {
+  addrPyatigorsk: 'г. Пятигорск, пос. Горячеводский, ул. Ленина 116А',
+  addrMinvody: 'г. Минеральные Воды, ул. Московская 23',
+};
+
+function contactAddress(
+  field: keyof typeof LEGACY_ADDRESSES,
+  value: string | null
+) {
+  const address = value?.trim();
+  return !address || address === LEGACY_ADDRESSES[field]
+    ? DEFAULT_CONTACTS[field]
+    : address;
+}
 
 type ContactRow = {
   id: string;
@@ -81,8 +95,8 @@ export function useContacts() {
 
       setData({
         orgName: contact.org_name ?? '',
-        addrPyatigorsk: contact.addr_pyatigorsk ?? '',
-        addrMinvody: contact.addr_minvody ?? '',
+        addrPyatigorsk: contactAddress('addrPyatigorsk', contact.addr_pyatigorsk),
+        addrMinvody: contactAddress('addrMinvody', contact.addr_minvody),
         phone1: contact.phone1 ?? '',
         phone2: contact.phone2 ?? '',
         email: contact.email ?? '',
