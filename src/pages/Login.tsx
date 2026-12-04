@@ -1,21 +1,19 @@
-import { useState, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, type FormEvent } from 'react';
+import { Navigate } from 'react-router-dom';
 import { Recycle, Lock, User, Eye, EyeOff, ArrowRight, AlertCircle } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 export default function Login() {
-  const navigate = useNavigate();
   const { login, isAuthenticated } = useAuth();
   const [loginValue, setLoginValue] = useState('');
   const [passwordValue, setPasswordValue] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  if (isAuthenticated) {
-    navigate('/admin', { replace: true });
-  }
+  if (isAuthenticated) return <Navigate to="/admin" replace />;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -24,11 +22,13 @@ export default function Login() {
       return;
     }
 
-    const success = login(loginValue, passwordValue);
-    if (success) {
-      navigate('/admin', { replace: true });
-    } else {
-      setError('Неверный логин или пароль.');
+    setBusy(true);
+    try {
+      if (!await login(loginValue, passwordValue)) setError('Неверный логин или пароль.');
+    } catch {
+      setError('Не удалось войти. Попробуйте ещё раз.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -110,6 +110,7 @@ export default function Login() {
             {/* Submit button */}
             <button
               type="submit"
+              disabled={busy}
               className="w-full inline-flex items-center justify-center gap-2 bg-accent-500 hover:bg-accent-600 text-white font-semibold px-6 py-4 rounded-xl text-lg transition-all duration-200 hover:scale-[1.02] hover:shadow-lg hover:shadow-accent-500/40"
             >
               Войти
