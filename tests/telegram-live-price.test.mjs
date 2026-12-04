@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { JSDOM } from 'jsdom';
 import { makeBridge } from '../supabase/functions/telegram-live-price-bridge/index.ts';
-import { makeRouter } from '../supabase/functions/price-telegram-live-router/index.ts';
+import { makeRouter, maxDraftText } from '../supabase/functions/price-telegram-live-router/index.ts';
 const base=new URL('../',import.meta.url);
 const mainId='00000000-0000-4000-8000-000000000001', otherId='00000000-0000-4000-8000-000000000002', subId='00000000-0000-4000-8000-000000000003';
 const copper='p:'+mainId,sub='s:'+subId,aluminum='p:'+otherId;
@@ -40,8 +40,8 @@ test('live database design: public read, admin-only writes, scoped bridge, all-o
  const db=new PGlite();
  try{
   await db.exec("create role anon; create role authenticated; create role service_role; create schema auth; create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$; grant usage on schema auth to authenticated;");
-  for(const name of ['20260814073430_create_prices_tables.sql','20261203232500_add_price_history.sql','20261204131700_telegram_live_price_batches.sql']){
-    if(name.startsWith('20261204'))await db.exec("grant all on public.prices,public.price_sub_items to anon,authenticated;");
+  for(const name of ['20260814073430_create_prices_tables.sql','20261203232500_add_price_history.sql','20261204131700_telegram_live_price_batches.sql','20261204133300_telegram_max_batch_draft.sql']){
+    if(name==='20261204131700_telegram_live_price_batches.sql')await db.exec("grant all on public.prices,public.price_sub_items to anon,authenticated;");
     await db.exec(await readFile(new URL('supabase/migrations/'+name,base),'utf8'));
   }
   await db.query("insert into public.prices(id,name,price) values($1,'Медь','785'),($2,'Алюминий','90-200')",[mainId,otherId]);
@@ -96,8 +96,20 @@ test('live database design: public read, admin-only writes, scoped bridge, all-o
   await send(web(42,[[copper,'799','786'],[sub,'766','765']],8));const all=last('sendMessage').reply_markup.inline_keyboard[0][0].callback_data;
   await send(cb(42,all));assert.equal(await value('public.prices',mainId),'799');
   assert.equal(await value('public.price_sub_items',subId),'766');
+  const draft=last('sendMessage').text;
+  assert.match(draft,/Медь: 786 → 799 ₽\/кг/);
+  assert.doesNotMatch(draft,/%|Микс/);
+  assert.match(draft,/https:\/\/nedelkolomkmv\.ru\/#prices$/);
+  let beforeReplay=events.filter(e=>e.method==='sendMessage'&&e.body.text.startsWith('Обновили цены')).length;
   await send(cb(42,all));assert.match(last('answerCallbackQuery').text,/Уже подтверждено/);
+  assert.equal(events.filter(e=>e.method==='sendMessage'&&e.body.text.startsWith('Обновили цены')).length,beforeReplay);
   const tracked=(await db.query("select price from public.price_history where price in ('799','766')")).rows.map(x=>x.price);
   assert.deepEqual(tracked.sort(),['766','799']);
  }finally{await db.close()}
+});
+
+test('MAX Telegram draft uses Russian decimal separators and adds no percentages',()=>{
+  const text=maxDraftText([{label:'Чёрный лом',old_price:'14.5',new_price:'15',unit:'₽/кг',percent:3.45}]);
+  assert.match(text,/Чёрный лом: 14,5 → 15 ₽\/кг/);assert.doesNotMatch(text,/%/);
+  assert.equal(maxDraftText([]),null);
 });
