@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import { adminClient } from './admin-session';
 import type { PriceWithSubs, PriceSubItemRow } from './types';
 
 type PricesState =
@@ -70,7 +71,7 @@ export function usePrices() {
 // ---- Mutations ----
 
 export async function createPrice(name: string, price: string, unit: string, sortOrder: number) {
-  const { data, error } = await supabase
+  const { data, error } = await adminClient
     .from('prices')
     .insert({ name, price, unit, sort_order: sortOrder })
     .select('id, name, price, unit, sort_order')
@@ -80,17 +81,17 @@ export async function createPrice(name: string, price: string, unit: string, sor
 }
 
 export async function updatePrice(id: string, patch: { name?: string; price?: string; unit?: string }) {
-  const { error } = await supabase.from('prices').update(patch).eq('id', id);
+  const { error } = await adminClient.from('prices').update(patch).eq('id', id).select('id').single();
   if (error) throw error;
 }
 
 export async function deletePrice(id: string) {
-  const { error } = await supabase.from('prices').delete().eq('id', id);
+  const { error } = await adminClient.from('prices').delete().eq('id', id).select('id').single();
   if (error) throw error;
 }
 
 export async function createSubItem(priceId: string, name: string, price: string, sortOrder: number) {
-  const { data, error } = await supabase
+  const { data, error } = await adminClient
     .from('price_sub_items')
     .insert({ price_id: priceId, name, price, sort_order: sortOrder })
     .select('id, price_id, name, price, sort_order')
@@ -100,7 +101,7 @@ export async function createSubItem(priceId: string, name: string, price: string
 }
 
 export async function updateSubItem(id: string, patch: { name?: string; price?: string }) {
-  const { data, error } = await supabase
+  const { data, error } = await adminClient
     .from('price_sub_items')
     .update(patch)
     .eq('id', id)
@@ -111,6 +112,6 @@ export async function updateSubItem(id: string, patch: { name?: string; price?: 
 }
 
 export async function deleteSubItem(id: string) {
-  const { error } = await supabase.from('price_sub_items').delete().eq('id', id);
+  const { error } = await adminClient.from('price_sub_items').delete().eq('id', id).select('id').single();
   if (error) throw error;
 }
