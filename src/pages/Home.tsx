@@ -372,32 +372,34 @@ function Hero({
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-grid opacity-25" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black to-transparent" />
 
-      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10">
-        <div className="min-w-0 max-w-3xl">
-          <div className="inline-flex items-center gap-2 bg-accent-500/15 border border-accent-500/30 text-accent-400 px-4 py-2 rounded-full text-sm font-medium mb-6 animate-fade-in">
-            <HardHat className="w-4 h-4" />
-            Приём металлолома в КМВ
+      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-6 px-4 sm:gap-8 sm:px-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10">
+        <div className="contents sm:block sm:min-w-0 sm:max-w-3xl">
+          <div className="order-1 min-w-0">
+            <div className="inline-flex items-center gap-2 bg-accent-500/15 border border-accent-500/30 text-accent-400 px-4 py-2 rounded-full text-sm font-medium mb-6 animate-fade-in">
+              <HardHat className="w-4 h-4" />
+              Приём металлолома в КМВ
+            </div>
+
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.25rem] xl:text-6xl font-bold leading-[1.1] mb-6 animate-fade-up">
+              {contacts.orgName} —{' '}
+              <span className="text-gradient-accent">
+                Приём металлолома
+              </span>{' '}
+              в Пятигорске и Минеральных Водах
+            </h1>
+
+            <p
+              className="text-lg sm:text-xl text-gray-300 sm:mb-8 max-w-2xl animate-fade-up"
+              style={{ animationDelay: '0.1s' }}
+            >
+              Принимаем чёрный и цветной металл по лучшим
+              ценам в регионе. Честное взвешивание,
+              моментальная оплата.
+            </p>
           </div>
 
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.25rem] xl:text-6xl font-bold leading-[1.1] mb-6 animate-fade-up">
-            {contacts.orgName} —{' '}
-            <span className="text-gradient-accent">
-              Приём металлолома
-            </span>{' '}
-            в Пятигорске и Минеральных Водах
-          </h1>
-
-          <p
-            className="text-lg sm:text-xl text-gray-300 mb-8 max-w-2xl animate-fade-up"
-            style={{ animationDelay: '0.1s' }}
-          >
-            Принимаем чёрный и цветной металл по лучшим
-            ценам в регионе. Честное взвешивание,
-            моментальная оплата.
-          </p>
-
           <div
-            className="flex flex-wrap gap-3 mb-10 animate-fade-up"
+            className="hidden flex-wrap gap-3 mb-10 animate-fade-up sm:flex"
             style={{ animationDelay: '0.2s' }}
           >
             {[
@@ -428,7 +430,7 @@ function Hero({
           </div>
 
           <div
-            className="flex flex-col sm:flex-row gap-4 animate-fade-up"
+            className="order-3 flex flex-col gap-4 animate-fade-up sm:flex-row"
             style={{ animationDelay: '0.3s' }}
           >
             <a
@@ -449,7 +451,7 @@ function Hero({
           </div>
         </div>
 
-        <figure className="relative isolate overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl lg:rounded-3xl">
+        <figure className="order-2 relative isolate overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl sm:order-none lg:rounded-3xl">
           <img
             src="/hero-scrap-yard.webp"
             alt="Зимняя площадка приёма металлолома: подъезд и ворота склада"
