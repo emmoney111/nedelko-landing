@@ -48,3 +48,54 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #E55800;
 }
+
+/* The two identical groups include the same trailing gap, so the loop joins cleanly. */
+.metal-gallery-viewport {
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+.metal-gallery-track {
+  display: flex;
+  width: max-content;
+  animation: metal-gallery-scroll 34s linear infinite;
+}
+.metal-gallery-group {
+  display: flex;
+  flex: none;
+  gap: 0.75rem;
+  padding-inline-end: 0.75rem;
+}
+.metal-gallery-photo {
+  flex: none;
+  width: clamp(8.5rem, 27vw, 21rem);
+  aspect-ratio: 1.8;
+  background-image: url('/metals-gallery.webp');
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+}
+@keyframes metal-gallery-scroll {
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metal-gallery-track {
+    width: 100%;
+    animation: none;
+  }
+  .metal-gallery-group {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline-end: 0;
+  }
+  .metal-gallery-copy {
+    display: none;
+  }
+  .metal-gallery-photo {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) and (min-width: 640px) {
+  .metal-gallery-group {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

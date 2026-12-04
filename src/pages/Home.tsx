@@ -1023,34 +1023,73 @@ function Contacts({
   );
 }
 
+const METAL_PHOTOS = [
+  { title: 'Медь', position: '0% 0%' },
+  { title: 'Алюминий', position: '100% 0%' },
+  { title: 'Латунь', position: '0% 100%' },
+  { title: 'Чёрный лом', position: '100% 100%' },
+] as const;
+
 function CTA({
   contacts,
 }: {
   contacts: ContactsData;
 }) {
+  const [paused, setPaused] = useState(false);
+
   return (
-    <section className="relative py-16 overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-r from-accent-600 via-accent-500 to-accent-600" />
+    <section aria-labelledby="scrap-cta-title" className="border-t border-white/10 bg-zinc-950">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="scrap-cta-title" className="font-display text-2xl font-bold text-white sm:text-3xl">
+              Готовы сдать металлолом?
+            </h2>
+            <p className="mt-1.5 text-sm text-gray-400 sm:text-base">Уточните актуальную цену перед поездкой.</p>
+          </div>
+          <a
+            href={`tel:${contacts.phone1}`}
+            aria-label={`Позвонить: ${formatPhone(contacts.phone1)}`}
+            className="inline-flex items-center gap-2 rounded-xl bg-accent-500 px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-accent-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400"
+          >
+            <Phone className="h-4 w-4" aria-hidden="true" />
+            {formatPhone(contacts.phone1)}
+          </a>
+        </div>
 
-      <div className="absolute inset-0 bg-grid opacity-20" />
-
-      <div className="relative max-w-5xl mx-auto px-4 sm:px-6 text-center">
-        <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white mb-4">
-          Готовы сдать металлолом?
-        </h2>
-
-        <p className="text-white/90 text-lg mb-8 max-w-2xl mx-auto">
-          Позвоните прямо сейчас и узнайте цену вашего
-          металла за 2 минуты.
-        </p>
-
-        <a
-          href={`tel:${contacts.phone1}`}
-          className="inline-flex items-center gap-3 bg-black hover:bg-gray-900 text-white font-semibold px-10 py-5 rounded-xl text-lg transition-all duration-200 hover:scale-105 hover:shadow-2xl"
-        >
-          <Phone className="w-6 h-6 text-accent-500" />
-          {formatPhone(contacts.phone1)}
-        </a>
+        <div className="metal-gallery-viewport">
+          <div className="metal-gallery-track" style={{ animationPlayState: paused ? 'paused' : 'running' }}>
+            {[0, 1].map((copy) => (
+              <ul
+                key={copy}
+                aria-label={copy === 0 ? 'Какие металлы принимаем' : undefined}
+                aria-hidden={copy === 1 ? true : undefined}
+                className={copy === 0 ? 'metal-gallery-group' : 'metal-gallery-group metal-gallery-copy'}
+              >
+                {METAL_PHOTOS.map((metal) => (
+                  <li
+                    key={metal.title}
+                    className="metal-gallery-photo relative isolate overflow-hidden rounded-xl border border-white/10 bg-zinc-900"
+                    style={{ backgroundPosition: metal.position }}
+                  >
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 to-transparent px-3 pb-2.5 pt-5 text-xs font-semibold text-white sm:text-sm">
+                      {metal.title}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
+        <div className="mt-1 flex justify-end motion-reduce:hidden">
+          <button
+            type="button"
+            onClick={() => setPaused((value) => !value)}
+            className="min-h-11 rounded px-2 text-xs text-gray-400 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400"
+          >
+            {paused ? 'Продолжить прокрутку' : 'Пауза прокрутки'}
+          </button>
+        </div>
       </div>
     </section>
   );
