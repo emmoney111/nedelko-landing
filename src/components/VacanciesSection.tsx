@@ -29,10 +29,10 @@ export default function VacanciesSection({ phone }: { phone: string }) {
   return (
     <section id="vacancies" className="scroll-mt-24 py-16 sm:py-24 bg-white/[0.025]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <h2 className="flex items-center gap-3 font-display text-3xl font-bold sm:text-4xl">
+        <h1 className="flex items-center gap-3 font-display text-3xl font-bold sm:text-4xl">
           <Briefcase className="h-7 w-7 text-accent-500" aria-hidden="true" />
           Вакансии
-        </h2>
+        </h1>
         <div className="mt-6" aria-live="polite">
           {error ? (
             <p className="text-gray-300">Не удалось загрузить вакансии. Обновите страницу или позвоните нам.</p>
@@ -44,7 +44,7 @@ export default function VacanciesSection({ phone }: { phone: string }) {
             <div className="grid gap-4 md:grid-cols-2">
               {vacancies.map((vacancy) => (
                 <article key={vacancy.id} className="min-w-0 break-words rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-                  <h3 className="text-xl font-semibold">{vacancy.title}</h3>
+                  <h2 className="text-xl font-semibold">{vacancy.title}</h2>
                   {(vacancy.location || vacancy.salary) && (
                     <p className="mt-2 text-sm text-accent-400">{[vacancy.location, vacancy.salary].filter(Boolean).join(' · ')}</p>
                   )}

@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import Home from './pages/Home';
+import Home, { VacanciesPage } from './pages/Home';
 import Admin from './pages/Admin';
 import AdminPrices from './pages/AdminPrices';
 import AdminContacts from './pages/AdminContacts';
@@ -14,6 +14,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/vacancies" element={<VacanciesPage />} />
         <Route path="/login" element={<Login />} />
         <Route
           path="/admin"
