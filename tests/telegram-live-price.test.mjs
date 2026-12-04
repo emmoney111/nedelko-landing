@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { JSDOM } from 'jsdom';
 import { makeBridge } from '../supabase/functions/telegram-live-price-bridge/index.ts';
-import { makeRouter, maxDraftText } from '../supabase/functions/price-telegram-live-router/index.ts';
+import { makeRouter, maxDraftText, maxDraftCopyButtons } from '../supabase/functions/price-telegram-live-router/index.ts';
 const base=new URL('../',import.meta.url);
 const mainId='00000000-0000-4000-8000-000000000001', otherId='00000000-0000-4000-8000-000000000002', subId='00000000-0000-4000-8000-000000000003';
 const copper='p:'+mainId,sub='s:'+subId,aluminum='p:'+otherId;
@@ -98,11 +98,12 @@ test('live database design: public read, admin-only writes, scoped bridge, all-o
   assert.equal(await value('public.price_sub_items',subId),'766');
   const draft=last('sendMessage').text;
   assert.match(draft,/Медь: 786 → 799 ₽\/кг/);
+  assert.equal(last('sendMessage').reply_markup.inline_keyboard[0][0].copy_text.text,draft);
   assert.doesNotMatch(draft,/%|Микс/);
   assert.match(draft,/https:\/\/nedelkolomkmv\.ru\/#prices$/);
-  let beforeReplay=events.filter(e=>e.method==='sendMessage'&&e.body.text.startsWith('Обновили цены')).length;
+  let beforeReplay=events.filter(e=>e.method==='sendMessage'&&e.body.text.startsWith('📊 ИП «Неделько»')).length;
   await send(cb(42,all));assert.match(last('answerCallbackQuery').text,/Уже подтверждено/);
-  assert.equal(events.filter(e=>e.method==='sendMessage'&&e.body.text.startsWith('Обновили цены')).length,beforeReplay);
+  assert.equal(events.filter(e=>e.method==='sendMessage'&&e.body.text.startsWith('📊 ИП «Неделько»')).length,beforeReplay);
   const tracked=(await db.query("select price from public.price_history where price in ('799','766')")).rows.map(x=>x.price);
   assert.deepEqual(tracked.sort(),['766','799']);
  }finally{await db.close()}
@@ -112,4 +113,27 @@ test('MAX Telegram draft uses Russian decimal separators and adds no percentages
   const text=maxDraftText([{label:'Чёрный лом',old_price:'14.5',new_price:'15',unit:'₽/кг',percent:3.45}]);
   assert.match(text,/Чёрный лом: 14,5 → 15 ₽\/кг/);assert.doesNotMatch(text,/%/);
   assert.equal(maxDraftText([]),null);
+});
+
+test('MAX bot output exactly matches the current website format, including Moscow date rollover', async()=>{
+  const {moscowDate,makeMaxPost}=await import('../src/lib/max-price-draft.ts');
+  const now=new Date('2026-12-04T22:30:00Z');
+  const x={label:'Медь',old_price:765.50,new_price:1025.25,unit:'₽/кг',percent:null};
+  assert.equal(maxDraftText([{...x,old_price:'765,50',new_price:'1025,25'}],now),makeMaxPost({today:moscowDate(now),items:[x]}));
+  const all=['Медь','Чёрный лом','Алюминий — Электротех','Алюминий — Сортовой','Латунь']
+    .map(label=>({label,old_price:'123456,78',new_price:'123457,79',unit:'₽/кг'}));
+  const long=maxDraftText(all,now), button=maxDraftCopyButtons(long).inline_keyboard[0][0];
+  assert.ok(long.length>256);
+  const u=new URL(button.web_app.url);
+  assert.equal(u.pathname,'/telegram-max-copy.html');
+  assert.equal(new URLSearchParams(u.hash.slice(1)).get('draft'),long);
+  const page=await readFile(new URL('public/telegram-max-copy.html',base),'utf8');
+  let copied;
+  const {window}=new JSDOM(page,{url:u.href,runScripts:'dangerously',beforeParse(w){
+    Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied=text;}}});
+  }});
+  window.document.getElementById('copy').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(copied,long);
+  window.close();
 });

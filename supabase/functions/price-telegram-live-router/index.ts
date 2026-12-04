@@ -14,7 +14,7 @@ const obj=(x:unknown):Json=>x&&typeof x==='object'&&!Array.isArray(x)?x as Json:
 const id=(x:unknown)=>typeof x==='number'&&Number.isSafeInteger(x)&&x>0?String(x):'';
 const normalize=(s:string)=>s.toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s*\/\s*/g,' / ').replace(/\s+/g,' ').trim();
 const isPrice=(s:unknown):s is string=>typeof s==='string'&&price.test(s)&&Number(s.replace(',','.'))>0;
-const res=(status:number,result:string)=>Response.json({result},{status,headers:{'x-ndbot-schema':'price-live-max-v3'}});
+const res=(status:number,result:string)=>Response.json({result},{status,headers:{'x-ndbot-schema':'price-live-max-format-v4'}});
 type Draft=Record<string,{price:string,expected:string}>;
 
 function tokenOK(given:string|null,expected:string|undefined){
@@ -59,14 +59,24 @@ function parseText(cmd:string, rows:Json[]):Draft|null{
   }
   return Object.keys(out).length?out:null;
 }
-export function maxDraftText(value: unknown): string | null {
+// Match the site's MAX draft format (src/lib/max-price-draft.ts).
+export function maxDraftText(value: unknown, now = new Date()): string | null {
   if (!Array.isArray(value)) return null;
   const labels = ['Медь', 'Чёрный лом', 'Алюминий — Электротех', 'Алюминий — Сортовой', 'Латунь'];
   const amount = /^\d{1,12}(?:[.,]\d{1,6})?$/;
+  const currency = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 6 });
+  const day = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' }).format(now);
+  const number = (raw: unknown) => currency.format(Number(String(raw).replace(',', '.')));
   const lines = value.map(obj).filter(x=>typeof x.label==='string'&&labels.includes(x.label)&&x.unit==='₽/кг'&&
     typeof x.old_price==='string'&&amount.test(x.old_price)&&typeof x.new_price==='string'&&amount.test(x.new_price))
-    .map(x=>x.label+': '+String(x.old_price).replace('.',',')+' → '+String(x.new_price).replace('.',',')+' ₽/кг');
-  return lines.length ? 'Обновили цены на металлолом:\n\n'+lines.join('\n')+'\n\nАктуальный прайс: https://nedelkolomkmv.ru/#prices' : null;
+    .map(x=>'• '+x.label+': '+number(x.old_price)+' → '+number(x.new_price)+' ₽/кг');
+  return lines.length ? ['📊 ИП «Неделько» • Изменения цен за '+day,'',...lines,'','Смотреть актуальный прайс: https://nedelkolomkmv.ru/#prices'].join('\n') : null;
+}
+export function maxDraftCopyButtons(draft: string): Json {
+  const button = draft.length <= 256
+    ? {text:'Скопировать для MAX',copy_text:{text:draft}}
+    : {text:'Скопировать для MAX',web_app:{url:'https://nedelkolomkmv.ru/telegram-max-copy.html#draft='+encodeURIComponent(draft)}};
+  return {inline_keyboard:[[button]]};
 }
 export function makeRouter(env:Secrets,fetcher:Fetch=fetch){
   const keyboard={keyboard:[[{text:'Старт'}],[{text:'Таблица цен',web_app:{url:open}}],[{text:'Шаблон прайса'}]],resize_keyboard:true};
@@ -122,7 +132,8 @@ export function makeRouter(env:Secrets,fetcher:Fetch=fetch){
         const mid=id(msg.message_id);if(mid)await tg('editMessageText',{chat_id:actor,message_id:Number(mid),text:intro+notice}).catch(()=>undefined);
         if(result.status==='applied'&&result.replay!==true){
           const draft=maxDraftText(result.max_changes);
-          if(draft)await tg('sendMessage',{chat_id:actor,text:draft,link_preview_options:{is_disabled:true}});
+          if(draft)await tg('sendMessage',{chat_id:actor,text:draft,link_preview_options:{is_disabled:true},
+            reply_markup:maxDraftCopyButtons(draft)});
         }
         return res(200,'ok');
       }
