@@ -7,7 +7,42 @@ declare const Deno: { env: { get(key: string): string | undefined }; serve(handl
 const sandboxId = '5cf631dc-46d8-4705-84d5-a017a08020a1';
 const prefix = '🧪 Тестовый прайс. Сайт не меняется.\n\n';
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const callbackPattern = new RegExp('^([yn]):(' + uuid + ')$', 'i');
+const callbackPattern = new RegExp('^([ynYN]):(' + uuid + ')$');
+
+const tableUrl = 'https://nedelkolomkmv.ru/telegram-price-test.html';
+const labels: Record<string,string> = {"01": "Медь", "02": "Медь / Микс", "03": "Медь / Луженая", "04": "Медь / Колонка", "05": "Медь / Колонка луженая", "06": "Медь / Автопровод", "07": "Медь / Слюда", "08": "Алюминий", "09": "Алюминий / Пищевой", "10": "Алюминий / Электротех", "11": "Алюминий / Сортовой", "12": "Алюминий / Моторный", "13": "Алюминий / Литье", "14": "Алюминий / Диски", "15": "Алюминий / Радиаторы", "16": "Алюминий / Банка -4%", "17": "Латунь", "18": "Латунь / Радиатор", "19": "Нержавейка", "20": "Бронза", "21": "Свинец", "22": "Свинец / Самоплав", "23": "Цинк", "24": "Цинк / Сантех", "25": "Лом - 6% засор"};
+const keyboard = { keyboard: [[{ text: 'Таблица цен', web_app: { url: tableUrl } }], [{ text: 'Шаблон прайса' }]], resize_keyboard: true };
+const normalize = (label: string) => label.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/\s*\/\s*/g, ' / ').replace(/\s+/g,' ').trim();
+const byLabel = new Map(Object.entries(labels).map(([id,label]) => [normalize(label),id]));
+const numeric = /^\d{1,6}(?:[.,]\d{1,2})?$/;
+function parseTable(data: string): Record<string,string> | null {
+  if (data.length > 4096) return null;
+  try {
+    const x = JSON.parse(data);
+    if (x.version !== 1 || !Array.isArray(x.changes) || x.changes.length < 1 || x.changes.length > 25) return null;
+    const out: Record<string,string> = {};
+    for (const pair of x.changes) {
+      if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || typeof pair[1] !== 'string'
+          || !Object.hasOwn(labels,pair[0]) || Object.hasOwn(out,pair[0]) || !numeric.test(pair[1])
+          || Number(pair[1].replace(',','.')) <= 0) return null;
+      out[pair[0]] = pair[1];
+    }
+    return out;
+  } catch { return null; }
+}
+function parseTemplate(text: string): Record<string,string> | null {
+  if (text.length > 4096) return null;
+  const changes = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const m=/^([^:]+):\s*(.*)$/.exec(line.trim());
+    if(!m) return null;
+    const key=byLabel.get(normalize(m[1]));
+    if(!key)return null;
+    if(m[2]) changes.push([key,m[2]]);
+  }
+  return parseTable(JSON.stringify({version:1,changes}));
+}
 
 const asObj = (v: unknown): Json => v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {};
 const numericId = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? String(v) : '';
@@ -32,7 +67,7 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
     if (!req.ok || data.ok !== true) throw new Error('Telegram request failed');
     return data.result;
   }
-  async function rpc(method: 'prepare_bot_test_price' | 'finish_bot_test_price', input: Json): Promise<Json> {
+  async function rpc(method: 'prepare_bot_test_price' | 'finish_bot_test_price' | 'prepare_telegram_test_batch' | 'finish_telegram_test_batch', input: Json): Promise<Json> {
     const projectUrl = env('SUPABASE_URL');
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
     if (!projectUrl || !key) throw new Error('Sandbox not configured');
@@ -91,9 +126,12 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
       if (isCallback) {
         const match = typeof callback.data === 'string' ? callback.data.match(callbackPattern) : null;
         if (!match) { await telegram('answerCallbackQuery', { callback_query_id: callback.id }); return response(); }
-        const result = await rpc('finish_bot_test_price', { ...common, p_proposal_id: match[2], p_confirm: match[1] === 'y' });
+        const batch = match[1] === 'Y' || match[1] === 'N';
+        const result = batch
+          ? await rpc('finish_telegram_test_batch', { p_actor: actor, p_batch_id: match[2], p_confirm: match[1] === 'Y' })
+          : await rpc('finish_bot_test_price', { ...common, p_proposal_id: match[2], p_confirm: match[1] === 'y' });
         const messages: Record<string, string> = {
-          applied: result.replay ? 'Уже подтверждено.' : 'Тестовая цена сохранена: Медь ' + result.new_price + ' ₽/кг.',
+          applied: result.replay ? 'Уже подтверждено.' : batch ? 'Тестовый прайс сохранён. Обновлено позиций: ' + result.count + '.' : 'Тестовая цена сохранена: Медь ' + result.new_price + ' ₽/кг.',
           cancelled: 'Отменено. Цена не менялась.',
           stale: 'Цена уже изменилась. Отправь новую команду.',
           expired: 'Подтверждение устарело. Отправь новую команду.',
@@ -103,6 +141,32 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
         await telegram('answerCallbackQuery', { callback_query_id: callback.id, text: notice });
         const messageId = numericId(msg.message_id);
         if (messageId) await telegram('editMessageText', { chat_id: actor, message_id: Number(messageId), text: prefix + notice }).catch(() => undefined);
+        return response();
+      }
+      if (/^\/(?:start|table)$/i.test(cmd)) {
+        await send(actor, 'Открой «Таблица цен» под полем сообщения или возьми текстовый шаблон.', keyboard);
+        return response();
+      }
+      if (/^\/template$/i.test(cmd) || cmd === 'Шаблон прайса') {
+        await send(actor, 'Заполни только нужные строки и пришли список обратно:\n\n' + Object.values(labels).map(name=>name+':').join('\n'));
+        return response();
+      }
+      const tableData = asObj(msg.web_app_data).data;
+      if (typeof tableData === 'string' || cmd.includes(':')) {
+        const changes = typeof tableData === 'string' ? parseTable(tableData) : parseTemplate(cmd);
+        const key = numericId(update.update_id);
+        if (!changes || !key) { await send(actor, 'Не удалось прочитать список. Проверь названия и цены или открой таблицу заново.'); return response(); }
+        const result = await rpc('prepare_telegram_test_batch', { p_actor: actor, p_request_key: key, p_changes: changes });
+        if (result.status === 'unchanged') await send(actor, 'Эти цены уже стоят в тестовом прайсе.');
+        else if (result.status === 'pending' && Array.isArray(result.changes)) {
+          const lines = result.changes.map(line => {
+            const c=asObj(line);
+            return c.name+': '+c.old_price+' → '+c.new_price+' ₽/кг';
+          });
+          await send(actor, 'Проверь изменения:\n'+lines.join('\n'), {
+            inline_keyboard: [[{text:'Подтвердить всё',callback_data:'Y:'+result.id},{text:'Отменить',callback_data:'N:'+result.id}]],
+          });
+        } else if (result.status === 'invalid') await send(actor, 'Не удалось прочитать список. Открой таблицу заново.');
         return response();
       }
       const found = /^медь\s+(\d{1,6}(?:[.,]\d{1,2})?)$/iu.exec(cmd);
