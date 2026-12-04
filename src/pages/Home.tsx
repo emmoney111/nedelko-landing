@@ -451,19 +451,35 @@ function Hero({
           </div>
         </div>
 
-        <figure className="order-2 relative isolate overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl sm:order-none lg:rounded-3xl">
-          <img
-            src="/hero-scrap-yard.webp"
-            alt="Зимняя площадка приёма металлолома: подъезд и ворота склада"
-            width={1536}
-            height={1024}
-            fetchPriority="high"
-            decoding="async"
-            className="aspect-[3/2] w-full object-cover"
-          />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-zinc-950/25 via-transparent to-transparent lg:block" />
-        </figure>
+        <div className="order-2 grid min-w-0 grid-cols-2 gap-2 sm:order-none sm:gap-3">
+          <figure className="relative isolate min-w-0 overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-xl sm:rounded-2xl">
+            <img
+              src="/hero-minvody.jpg"
+              alt="Въезд в пункт приёма в Минеральных Водах: ворота под красной вывеской"
+              width={1280}
+              height={960}
+              fetchPriority="high"
+              decoding="async"
+              className="aspect-[3/2] w-full object-cover object-[72%_50%] lg:aspect-[5/6]"
+            />
+            <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2.5 pb-2 pt-6 text-xs font-medium text-white sm:px-4 sm:pb-3 sm:text-sm">
+              Минеральные Воды
+            </figcaption>
+          </figure>
+          <figure className="relative isolate min-w-0 overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-xl sm:rounded-2xl">
+            <img
+              src="/hero-scrap-yard.webp"
+              alt="Зимняя площадка приёма металлолома: подъезд и ворота склада"
+              width={1536}
+              height={1024}
+              decoding="async"
+              className="aspect-[3/2] w-full object-cover lg:aspect-[5/6]"
+            />
+            <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2.5 pb-2 pt-6 text-xs font-medium text-white sm:px-4 sm:pb-3 sm:text-sm">
+              Площадка приёма
+            </figcaption>
+          </figure>
+        </div>
       </div>
 
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 hidden lg:block">
