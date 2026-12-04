@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DollarSign, Save, Pencil, X, Plus, Trash2, Check, ChevronDown, AlertCircle } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import MaxPriceDraft from '../components/MaxPriceDraft';
 import { usePrices, createPrice, updatePrice, deletePrice, createSubItem, updateSubItem, deleteSubItem } from '../lib/prices';
 import type { PriceWithSubs, PriceSubItemRow } from '../lib/types';
 
@@ -134,6 +135,8 @@ export default function AdminPrices() {
           </button>
         )}
       </div>
+
+      <MaxPriceDraft prices={prices} />
 
       {actionError && (
         <div className="mb-6 flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 text-red-400 text-sm">
