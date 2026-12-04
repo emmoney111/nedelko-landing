@@ -40,16 +40,19 @@ test('live database design: public read, admin-only writes, scoped bridge, all-o
  const db=new PGlite();
  try{
   await db.exec("create role anon; create role authenticated; create role service_role; create schema auth; create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$; grant usage on schema auth to authenticated;");
-  for(const name of ['20260814073430_create_prices_tables.sql','20261203232500_add_price_history.sql','20261204131700_telegram_live_price_batches.sql','20261204133300_telegram_max_batch_draft.sql']){
+  for(const name of ['20260814073430_create_prices_tables.sql','20261203232500_add_price_history.sql','20261204131700_telegram_live_price_batches.sql','20261204133300_telegram_max_batch_draft.sql','20261204134400_telegram_subscription.sql']){
     if(name==='20261204131700_telegram_live_price_batches.sql')await db.exec("grant all on public.prices,public.price_sub_items to anon,authenticated;");
     await db.exec(await readFile(new URL('supabase/migrations/'+name,base),'utf8'));
   }
+  await db.exec("insert into public.telegram_price_subscription(owner_id,trial_until) values ('42',clock_timestamp()+interval '72 hours');");
   await db.query("insert into public.prices(id,name,price) values($1,'Медь','785'),($2,'Алюминий','90-200')",[mainId,otherId]);
   await db.query("insert into public.price_sub_items(id,price_id,name,price) values($1,$2,'Микс','750')",[subId,mainId]);
   await db.exec('set role anon');
   assert.equal((await db.query('select count(*)::int as n from public.prices')).rows[0].n,2);
   await assert.rejects(db.query("update public.prices set price='666'"),/permission denied/);
   await assert.rejects(db.query('select public.telegram_live_price_catalog()'),/permission denied/);
+  await assert.rejects(db.query("select public.telegram_price_subscription_state('42',0)"),/permission denied/);
+  await assert.rejects(db.query("select * from public.telegram_price_subscription"),/permission denied/);
   await db.exec('reset role; set role authenticated;');
   assert.equal((await db.query("update public.prices set price='666' returning id")).rows.length,0);
   await db.exec(`select set_config('request.jwt.claims','{"app_metadata":{"vacancies_admin":true}}',false)`);
@@ -81,6 +84,14 @@ test('live database design: public read, admin-only writes, scoped bridge, all-o
     assert.deepEqual(last('sendMessage').reply_markup.keyboard[0][0],{text:'Старт'});
     assert.match(last('sendMessage').text,/До подтверждения цены не меняются/);
   }
+  await send(msg(44,'Статус подписки',22));
+  assert.match(last('sendMessage').text,/Пробная подписка/);
+  assert.match(last('sendMessage').text,/4 999 ₽ в месяц/);
+  assert.equal(last('sendMessage').reply_markup.inline_keyboard.length,1);
+  await send(msg(42,'/subscription',25));
+  const pay=last('sendMessage').reply_markup.inline_keyboard[1][0].callback_data;
+  await send(cb(44,pay));
+  assert.match(last('answerCallbackQuery').text,/только владелец/);
   await send(msg(42,'/table',3));const url=last('sendMessage').reply_markup.keyboard[1][0].web_app.url;
   assert.equal(url,'https://nedelkolomkmv.ru/telegram-prices.html');
   await send(msg(42,'/table',4));assert.equal(last('sendMessage').reply_markup.keyboard[1][0].web_app.url,url);
@@ -96,7 +107,9 @@ test('live database design: public read, admin-only writes, scoped bridge, all-o
   await send(web(42,[[copper,'799','786'],[sub,'766','765']],8));const all=last('sendMessage').reply_markup.inline_keyboard[0][0].callback_data;
   await send(cb(42,all));assert.equal(await value('public.prices',mainId),'799');
   assert.equal(await value('public.price_sub_items',subId),'766');
+  assert.match(last('editMessageText').text,/Пробная подписка истекает/);
   const draft=last('sendMessage').text;
+  assert.doesNotMatch(draft,/подписка/);
   assert.match(draft,/Медь: 786 → 799 ₽\/кг/);
   assert.equal(last('sendMessage').reply_markup.inline_keyboard[0][0].copy_text.text,draft);
   assert.doesNotMatch(draft,/%|Микс/);
@@ -104,6 +117,21 @@ test('live database design: public read, admin-only writes, scoped bridge, all-o
   let beforeReplay=events.filter(e=>e.method==='sendMessage'&&e.body.text.startsWith('📊 ИП «Неделько»')).length;
   await send(cb(42,all));assert.match(last('answerCallbackQuery').text,/Уже подтверждено/);
   assert.equal(events.filter(e=>e.method==='sendMessage'&&e.body.text.startsWith('📊 ИП «Неделько»')).length,beforeReplay);
+  assert.doesNotMatch(last('editMessageText').text,/подписка/);
+  await send(cb(42,pay));
+  assert.match(last('answerCallbackQuery').text,/на 30 дней/);
+  assert.match(last('editMessageText').text,/Оплачена/);
+  assert.match(last('editMessageText').text,/Осталось: 30 дн/);
+  const expiry=await db.query("select paid_until,revision from public.telegram_price_subscription");
+  await send(cb(42,pay));
+  assert.match(last('answerCallbackQuery').text,/устарела/);
+  assert.deepEqual(await db.query("select paid_until,revision from public.telegram_price_subscription"),expiry);
+  await db.exec("update public.telegram_price_subscription set paid_until=clock_timestamp()-interval '1 second';");
+  await send(msg(44,'Статус подписки',26));
+  assert.match(last('sendMessage').text,/Срок подписки истёк/);
+  await send(web(42,[[sub,'767','766']],27));
+  await send(cb(42,last('sendMessage').reply_markup.inline_keyboard[0][0].callback_data));
+  assert.doesNotMatch(last('editMessageText').text,/подписка/);
   const tracked=(await db.query("select price from public.price_history where price in ('799','766')")).rows.map(x=>x.price);
   assert.deepEqual(tracked.sort(),['766','799']);
  }finally{await db.close()}

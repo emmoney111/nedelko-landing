@@ -3,7 +3,7 @@ type Json=Record<string,unknown>;
 type Fetch=typeof fetch;
 declare const Deno:{env:{get(name:string):string|undefined};serve(handler:(req:Request)=>Promise<Response>):void}|undefined;
 const origin='https://nedelkolomkmv.ru';
-const base={'Cache-Control':'no-store','Vary':'Origin'};
+const base={'x-ndbot-bridge':'subscription-v1','Cache-Control':'no-store','Vary':'Origin'};
 const cors={...base,'Access-Control-Allow-Origin':origin};
 const obj=(x:unknown):Json=>x&&typeof x==='object'&&!Array.isArray(x)?x as Json:{};
 const asBytes=new TextEncoder();
@@ -47,6 +47,9 @@ export function makeBridge(env:Secrets, fetcher:Fetch=fetch){
       if(!same(sig,await hmac(secret,time+'.'+body)))return out(403,{result:'denied'});
       const input=obj(JSON.parse(body));
       if(input.op==='catalog')return out(200,{rows:await rpc('telegram_live_price_catalog',{})});
+      if(input.op==='subscription'&&typeof input.actor==='string'&&/^[1-9][0-9]{0,15}$/.test(input.actor)
+        &&(input.revision===undefined||(typeof input.revision==='number'&&Number.isInteger(input.revision)&&input.revision>=0&&input.revision<2147483647)))
+        return out(200,await rpc('telegram_price_subscription_state',{p_actor:input.actor,p_revision:input.revision??null}));
       if(input.op==='prepare'&&typeof input.actor==='string'&&typeof input.requestKey==='string')
         return out(200,await rpc('prepare_telegram_live_batch',{p_actor:input.actor,p_request_key:input.requestKey,p_changes:obj(input.changes)}));
       if(input.op==='finish'&&typeof input.actor==='string'&&typeof input.id==='string'&&/^[0-9a-f-]{36}$/.test(input.id)&&typeof input.confirm==='boolean')

@@ -14,7 +14,7 @@ const obj=(x:unknown):Json=>x&&typeof x==='object'&&!Array.isArray(x)?x as Json:
 const id=(x:unknown)=>typeof x==='number'&&Number.isSafeInteger(x)&&x>0?String(x):'';
 const normalize=(s:string)=>s.toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s*\/\s*/g,' / ').replace(/\s+/g,' ').trim();
 const isPrice=(s:unknown):s is string=>typeof s==='string'&&price.test(s)&&Number(s.replace(',','.'))>0;
-const res=(status:number,result:string)=>Response.json({result},{status,headers:{'x-ndbot-schema':'price-live-max-format-v4'}});
+const res=(status:number,result:string)=>Response.json({result},{status,headers:{'x-ndbot-schema':'price-live-subscription-v5'}});
 type Draft=Record<string,{price:string,expected:string}>;
 
 function tokenOK(given:string|null,expected:string|undefined){
@@ -78,8 +78,25 @@ export function maxDraftCopyButtons(draft: string): Json {
     : {text:'Скопировать для MAX',web_app:{url:'https://nedelkolomkmv.ru/telegram-max-copy.html#draft='+encodeURIComponent(draft)}};
   return {inline_keyboard:[[button]]};
 }
+function remaining(seconds: unknown): string {
+  const total = Math.ceil(Math.max(0,Number(seconds)||0)/60);
+  const days = Math.floor(total/1440), hours = Math.floor(total%1440/60), mins = total%60;
+  return [days?days+' дн.':'',hours?hours+' ч.':'',mins?mins+' мин.':''].filter(Boolean).join(' ') || 'меньше минуты';
+}
+function subscriptionText(s: Json): string {
+  const status = s.state==='trial'?'Пробная подписка':s.state==='paid'?'Оплачена':'Срок подписки истёк';
+  const date = new Date(String(s.deadline));
+  if(!Number.isFinite(date.getTime()))return 'Статус подписки временно недоступен. Попробуй ещё раз.';
+  const deadline = new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(date);
+  return 'Статус подписки: '+status+'\n'+(s.state==='expired'?'Истекла: ':'Осталось: '+remaining(s.remaining)+'\nДействует до: ')+deadline+' (МСК)\n\nСтоимость: 4 999 ₽ в месяц.';
+}
+function subscriptionButtons(s:Json):Json {
+  return {inline_keyboard:[[{text:'Обновить статус',callback_data:'SUB:STATUS'}],
+    ...(s.can_manage===true&&typeof s.revision==='number'&&s.state!=='paid'
+      ?[[{text:'Отметить оплаченной на 30 дней',callback_data:'SUB:PAY:'+s.revision}]]:[])]};
+}
 export function makeRouter(env:Secrets,fetcher:Fetch=fetch){
-  const keyboard={keyboard:[[{text:'Старт'}],[{text:'Таблица цен',web_app:{url:open}}],[{text:'Шаблон прайса'}]],resize_keyboard:true};
+  const keyboard={keyboard:[[{text:'Старт'}],[{text:'Таблица цен',web_app:{url:open}}],[{text:'Шаблон прайса'},{text:'Статус подписки'}]],resize_keyboard:true};
   async function tg(method:string,body:Json){
     const token=env('PRICE_TEST_TELEGRAM_TOKEN'); // Keep the existing token in its current project.
     if(!token||!/^\d+:[A-Za-z0-9_-]+$/.test(token))throw Error('token');
@@ -118,6 +135,23 @@ export function makeRouter(env:Secrets,fetcher:Fetch=fetch){
         else if(cmd==='/start')await tg('sendMessage',{chat_id:actor,text:'Доступ закрыт. Чтобы узнать свой ID, отправь /id.'});
         return res(200,'ok');
       }
+      if(!isCallback&&(/^\/(?:subscription|status)$/i.test(cmd)||cmd==='Статус подписки')){
+        const status=await bridge({op:'subscription',actor});
+        await send(actor,subscriptionText(status),subscriptionButtons(status));
+        return res(200,'ok');
+      }
+      if(isCallback&&typeof q.data==='string'&&/^SUB:(?:STATUS|PAY:\d{1,10})$/.test(q.data)){
+        const paying=q.data.startsWith('SUB:PAY:');
+        const status=await bridge({op:'subscription',actor,...(paying?{revision:Number(q.data.slice(8))}:{})});
+        const text = status.result==='denied'?'Отмечать оплату может только владелец.'
+          : status.result==='paid'?'Подписка отмечена оплаченной на 30 дней.'
+          : status.result==='stale'?'Эта кнопка устарела. Статус обновлён.':'';
+        await tg('answerCallbackQuery',{callback_query_id:q.id,...(text?{text}:{})});
+        const mid=id(msg.message_id);
+        if(status.result!=='denied'&&mid)await tg('editMessageText',{chat_id:actor,message_id:Number(mid),
+          text:intro+subscriptionText(status),reply_markup:subscriptionButtons(status)}).catch(()=>undefined);
+        return res(200,'ok');
+      }
       if(isCallback){
         const m=typeof q.data==='string'?callback.exec(q.data):null;
         if(!m){await tg('answerCallbackQuery',{callback_query_id:q.id,text:'Старая кнопка. Открой рабочую таблицу через /table.'});return res(200,'ok');}
@@ -129,7 +163,12 @@ export function makeRouter(env:Secrets,fetcher:Fetch=fetch){
         };
         const notice=messages[String(result.status)]??'Не удалось обработать запрос.';
         await tg('answerCallbackQuery',{callback_query_id:q.id,text:notice});
-        const mid=id(msg.message_id);if(mid)await tg('editMessageText',{chat_id:actor,message_id:Number(mid),text:intro+notice}).catch(()=>undefined);
+        let reminder='';
+        if(result.status==='applied'&&result.replay!==true){
+          const status=await bridge({op:'subscription',actor}).catch(()=>null);
+          if(status?.state==='trial')reminder='\n\n⏳ Пробная подписка истекает. Осталось: '+remaining(status.remaining)+'. После пробного периода: 4 999 ₽ в месяц.';
+        }
+        const mid=id(msg.message_id);if(mid)await tg('editMessageText',{chat_id:actor,message_id:Number(mid),text:intro+notice+reminder}).catch(()=>undefined);
         if(result.status==='applied'&&result.replay!==true){
           const draft=maxDraftText(result.max_changes);
           if(draft)await tg('sendMessage',{chat_id:actor,text:draft,link_preview_options:{is_disabled:true},
