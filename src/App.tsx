@@ -3,6 +3,7 @@ import Home from './pages/Home';
 import Admin from './pages/Admin';
 import AdminPrices from './pages/AdminPrices';
 import AdminContacts from './pages/AdminContacts';
+import AdminVacancies from './pages/AdminVacancies';
 import AdminGallery from './pages/AdminGallery';
 import AdminSettings from './pages/AdminSettings';
 import Login from './pages/Login';
@@ -30,6 +31,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/admin/vacancies" element={<ProtectedRoute><AdminVacancies /></ProtectedRoute>} />
         <Route
           path="/admin/contacts"
           element={

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { DollarSign, Phone, Image, Settings, ArrowRight, TrendingUp } from 'lucide-react';
+import { DollarSign, Briefcase, Phone, Image, Settings, ArrowRight, TrendingUp } from 'lucide-react';
 import AdminLayout from './AdminLayout';
 
 const CARDS = [
@@ -16,6 +16,13 @@ const CARDS = [
     desc: 'Адреса, телефоны, режим работы',
     icon: Phone,
     gradient: 'from-blue-500/20 to-blue-700/5',
+  },
+  {
+    to: '/admin/vacancies',
+    title: 'Вакансии',
+    desc: 'Создание и закрытие вакансий',
+    icon: Briefcase,
+    gradient: 'from-amber-500/20 to-amber-700/5',
   },
   {
     to: '/admin/gallery',

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 
 import BestPriceDialog from '../components/BestPriceDialog';
+import VacanciesSection from '../components/VacanciesSection';
 import { usePrices } from '../lib/prices';
 import { openingStatus, parseSchedule, readHoursInputs } from '../lib/opening-hours';
 import {
@@ -56,6 +57,7 @@ const NAV = [
   { id: 'materials', label: 'Материалы' },
   { id: 'advantages', label: 'Преимущества' },
   { id: 'contacts', label: 'Контакты' },
+  { id: 'vacancies', label: 'Вакансии' },
 ];
 
 const MATERIALS = [
@@ -270,7 +272,7 @@ function Header({
             <a
               key={item.id}
               href={`#${item.id}`}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+              className={`px-2 py-2 rounded-lg text-sm font-medium transition-all duration-200 xl:px-4 ${
                 active === item.id
                   ? 'text-accent-500 bg-accent-500/10'
                   : 'text-gray-300 hover:text-white hover:bg-white/5'
@@ -1139,6 +1141,8 @@ export default function Home() {
         <Advantages />
 
         <Contacts contacts={contacts} hoursAvailable={!contactsLoading && !contactsError} />
+
+        <VacanciesSection phone={cleanPhone(contacts.phone1)} />
 
         <CTA contacts={contacts} />
       </main>

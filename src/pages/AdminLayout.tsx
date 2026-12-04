@@ -1,11 +1,12 @@
 import { ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Recycle, LayoutDashboard, DollarSign, Phone, Image, Settings, ArrowLeft, Menu, LogOut } from 'lucide-react';
+import { Recycle, LayoutDashboard, DollarSign, Briefcase, Phone, Image, Settings, ArrowLeft, Menu, LogOut } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 const NAV_ITEMS = [
   { to: '/admin', label: 'Главная', icon: LayoutDashboard, exact: true },
   { to: '/admin/prices', label: 'Цены', icon: DollarSign },
+  { to: '/admin/vacancies', label: 'Вакансии', icon: Briefcase },
   { to: '/admin/contacts', label: 'Контакты', icon: Phone },
   { to: '/admin/gallery', label: 'Галерея', icon: Image },
   { to: '/admin/settings', label: 'Настройки', icon: Settings },
