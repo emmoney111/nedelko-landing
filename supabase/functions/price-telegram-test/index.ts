@@ -50,7 +50,7 @@ export function makeHandler(env: Secrets, fetcher: Fetch = fetch) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'POST') return response(405, 'method');
     try {
-      if (new URL(request.url).pathname.endsWith('/setup')) {
+      if (new URL(request.url).pathname.endsWith('/setup') || request.headers.has('x-price-test-setup-secret')) {
         if (!secretMatches(request.headers.get('x-price-test-setup-secret'), env('PRICE_TEST_SETUP_SECRET'))) return response(403, 'denied');
         const webhook = env('PRICE_TEST_WEBHOOK_URL');
         const secret = env('PRICE_TEST_WEBHOOK_SECRET');
