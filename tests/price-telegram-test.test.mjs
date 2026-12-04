@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+import { makeHandler } from '../supabase/functions/price-telegram-test/index.ts';
+
+const migration = await readFile(new URL('../supabase/migrations/20261204123800_telegram_price_sandbox.sql', import.meta.url), 'utf8');
+test('real sandbox SQL behind mock Telegram: authentication, explicit confirmation, stale and replay behavior', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec("create role anon; create role authenticated; create role service_role; create table public.prices (price text); insert into public.prices values ('785')");
+    await db.exec(migration);
+    const webhook = 'https://sandbox.invalid/functions/v1/price-telegram-test';
+    const webKey = 'abcdefghijklmn0123456789-abcdefghijklm';
+    const setup = 'setup-0123456789-abcdefghijklmnopqrst';
+    let existingUrl = '';
+    const env = {
+      PRICE_TEST_TELEGRAM_TOKEN: '123:mock_token', PRICE_TEST_WEBHOOK_URL: webhook,
+      PRICE_TEST_WEBHOOK_SECRET: webKey, PRICE_TEST_SETUP_SECRET: setup, PRICE_TEST_TELEGRAM_USERNAME: '@my_test_bot',
+      PRICE_TEST_ALLOWED_IDS: '42,44', SUPABASE_URL: 'https://sandbox.invalid', SUPABASE_SERVICE_ROLE_KEY: 'test',
+    };
+    let events = [];
+    let fakeFetch = async (url, opts) => {
+      const body = JSON.parse(opts.body);
+      if (url.startsWith('https://api.telegram.org/')) {
+        const method = url.split('/').at(-1); events.push([method, body]);
+        const result = method === 'getMe' ? { username: 'my_test_bot' } : method === 'getWebhookInfo' ? { url: existingUrl } : true;
+        return Response.json({ ok: true, result });
+      }
+      const method = url.split('/').at(-1);
+      const values = Object.values(body);
+      const out = await db.query('select public.' + method + '(' + values.map((_, i) => '$' + (i + 1)).join(',') + ') AS value', values);
+      return Response.json(out.rows[0].value);
+    };
+    const handler = makeHandler(k => env[k], fakeFetch);
+    const r = (body, key = webKey) => handler(new Request(webhook, { method:'POST', headers:{ 'x-telegram-bot-api-secret-token':key }, body:JSON.stringify(body) }));
+    const setupRequest = (key = setup) => handler(new Request(webhook + '/setup', { method:'POST', headers:{ 'x-price-test-setup-secret':key } }));
+    const msg = (who, text, n, type = 'private') => ({ update_id:n, message:{ text, from:{id:who}, chat:{type,id:who} } });
+    const cb = (who, data) => ({ callback_query:{ id:'cb1', from:{id:who}, data, message:{ message_id:801, chat:{type:'private', id:who} } } });
+    const demoPrice = async () => (await db.query('select price from price_bot_test_private.prices')).rows[0].price;
+    const latest = method => events.findLast(x => x[0] === method)?.[1];
+    assert.equal((await setupRequest('wrong')).status,403);
+    existingUrl = 'https://existing.invalid/';
+    assert.equal((await setupRequest()).status,409);
+    assert.equal(latest('setWebhook'),undefined);
+    existingUrl = '';
+    assert.equal((await setupRequest()).status,200);
+    assert.equal(latest('setWebhook').url,webhook);
+    events = [];
+    assert.equal((await r(msg(42,'Медь 790',1),'wrong')).status,403);
+    await r(msg(43,'Медь 790',2));
+    await r(msg(42,'Медь 790',3,'group'));
+    assert.equal(events.length,0);
+    await r(msg(43,'/id',4));
+    assert.match(latest('sendMessage').text,/Telegram ID: 43/);
+    await r(msg(42,'Медь 790',5));
+    const yes = latest('sendMessage').reply_markup.inline_keyboard[0][0].callback_data;
+    await r(msg(42,'Медь 791',6));
+    const stale = latest('sendMessage').reply_markup.inline_keyboard[0][0].callback_data;
+    assert.equal(await demoPrice(),'785');
+    await r(cb(44,yes)); // in allowlist, but not the proposal's author
+    assert.match(latest('answerCallbackQuery').text,/не найден/);
+    await r(cb(42,yes));
+    assert.equal(await demoPrice(),'790');
+    await r(cb(42,yes));
+    assert.match(latest('answerCallbackQuery').text,/Уже подтверждено/);
+    await r(cb(42,stale));
+    assert.match(latest('answerCallbackQuery').text,/уже изменилась/);
+    await r(msg(42,'Медь 792',7));
+    const no = latest('sendMessage').reply_markup.inline_keyboard[0][1].callback_data;
+    await r(cb(42,no));
+    assert.match(latest('answerCallbackQuery').text,/Отменено/);
+    assert.equal(await demoPrice(),'790');
+    assert.equal((await db.query('select price from public.prices')).rows[0].price,'785');
+    await db.exec('set role anon');
+    await assert.rejects(db.query('select public.finish_bot_test_price($1,$2,$3,true)', ['telegram','42',yes.slice(2)]), /permission denied/);
+  } finally { await db.close(); }
+});
