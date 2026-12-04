@@ -1035,8 +1035,6 @@ function CTA({
 }: {
   contacts: ContactsData;
 }) {
-  const [paused, setPaused] = useState(false);
-
   return (
     <section aria-labelledby="scrap-cta-title" className="border-t border-white/10 bg-zinc-950">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
@@ -1058,7 +1056,7 @@ function CTA({
         </div>
 
         <div className="metal-gallery-viewport">
-          <div className="metal-gallery-track" style={{ animationPlayState: paused ? 'paused' : 'running' }}>
+          <div className="metal-gallery-track">
             {[0, 1].map((copy) => (
               <ul
                 key={copy}
@@ -1080,15 +1078,6 @@ function CTA({
               </ul>
             ))}
           </div>
-        </div>
-        <div className="mt-1 flex justify-end motion-reduce:hidden">
-          <button
-            type="button"
-            onClick={() => setPaused((value) => !value)}
-            className="min-h-11 rounded px-2 text-xs text-gray-400 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400"
-          >
-            {paused ? 'Продолжить прокрутку' : 'Пауза прокрутки'}
-          </button>
         </div>
       </div>
     </section>
