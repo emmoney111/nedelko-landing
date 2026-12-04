@@ -367,27 +367,19 @@ function Hero({
   return (
     <section
       id="hero"
-      className="relative min-h-screen flex items-center pt-28 pb-16 overflow-hidden"
+      className="relative flex items-center overflow-hidden bg-zinc-950 pb-14 pt-28 lg:min-h-screen lg:pb-20"
     >
-      <div className="absolute inset-0 z-0">
-        <img
-          src="https://images.pexels.com/photos/1797428/pexels-photo-1797428.jpeg?auto=compress&cs=tinysrgb&w=1920"
-          alt="Экскаватор с грейфером на фоне металлолома"
-          className="w-full h-full object-cover opacity-40"
-        />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-grid opacity-25" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black to-transparent" />
 
-        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/40" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/60" />
-      </div>
-
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 w-full">
-        <div className="max-w-3xl">
+      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10">
+        <div className="min-w-0 max-w-3xl">
           <div className="inline-flex items-center gap-2 bg-accent-500/15 border border-accent-500/30 text-accent-400 px-4 py-2 rounded-full text-sm font-medium mb-6 animate-fade-in">
             <HardHat className="w-4 h-4" />
             Приём металлолома в КМВ
           </div>
 
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold leading-[1.1] mb-6 animate-fade-up">
+          <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.25rem] xl:text-6xl font-bold leading-[1.1] mb-6 animate-fade-up">
             {contacts.orgName} —{' '}
             <span className="text-gradient-accent">
               Приём металлолома
@@ -456,9 +448,23 @@ function Hero({
             </a>
           </div>
         </div>
+
+        <figure className="relative isolate overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl lg:rounded-3xl">
+          <img
+            src="/hero-scrap-yard.webp"
+            alt="Зимняя площадка приёма металлолома: подъезд и ворота склада"
+            width={1536}
+            height={1024}
+            fetchPriority="high"
+            decoding="async"
+            className="aspect-[3/2] w-full object-cover"
+          />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-zinc-950/25 via-transparent to-transparent lg:block" />
+        </figure>
       </div>
 
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 hidden sm:block">
+      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 hidden lg:block">
         <div className="w-6 h-10 border-2 border-white/30 rounded-full flex justify-center pt-2">
           <div className="w-1 h-2 bg-accent-500 rounded-full animate-bounce" />
         </div>
