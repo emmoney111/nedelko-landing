@@ -17,13 +17,19 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
 
   const isActive = (to: string, exact?: boolean) =>
     exact ? location.pathname === to : location.pathname.startsWith(to);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login', { replace: true });
+  const handleLogout = async () => {
+    setLogoutError(false);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch {
+      setLogoutError(true);
+    }
   };
 
   return (
@@ -105,7 +111,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </button>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {logoutError && <p role="alert" className="mb-4 text-red-300">Не удалось выйти. Попробуйте ещё раз.</p>}
+          {children}
+        </main>
       </div>
     </div>
   );
