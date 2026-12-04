@@ -46,7 +46,7 @@ function parseTemplate(text: string): Record<string,string> | null {
 
 const asObj = (v: unknown): Json => v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {};
 const numericId = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? String(v) : '';
-const response = (status = 200, result = 'ok') => Response.json({ result }, { status });
+const response = (status = 200, result = 'ok') => Response.json({ result }, { status, headers: { 'x-ndbot-schema': 'price-table-v1' } });
 
 function secretMatches(given: string | null, expected: string | undefined) {
   if (!given || !expected || expected.length < 24 || given.length !== expected.length) return false;
