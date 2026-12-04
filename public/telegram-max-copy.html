@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Скопировать черновик для MAX</title>
+<style>
+:root{color-scheme:dark;--bg:#111113;--card:#1b1b1f;--border:#3b3b40;--ink:#f7f6f4;--dim:#b3b3bb;--accent:#ff8c48}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,36rem);margin:auto;padding:1.75rem 1rem calc(1.75rem + env(safe-area-inset-bottom))}
+.brand{color:var(--accent);font-weight:750;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem}
+h1{font-size:clamp(1.6rem,6.6vw,2.4rem);line-height:1.15;margin:.45rem 0}.hint{color:var(--dim);margin:.65rem 0 1rem}
+textarea{width:100%;min-height:17rem;resize:vertical;border-radius:.9rem;border:1px solid var(--border);background:var(--card);color:var(--ink);padding:.9rem;font:inherit}
+button{width:100%;margin-top:.7rem;min-height:48px;border:0;border-radius:.8rem;background:var(--accent);color:#17110e;font:inherit;font-weight:800;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid #ffc8a7;outline-offset:3px}button:disabled{opacity:.5;cursor:default}
+#status{min-height:1.5rem;color:var(--dim);margin:.6rem 0}
+</style></head>
+<body><main>
+<div class="brand">ИП «Неделько»</div>
+<h1>Черновик для MAX</h1>
+<p class="hint">Скопируйте текст и вставьте его в свой канал. Ничего не отправится автоматически.</p>
+<textarea id="draft" aria-label="Текст черновика для MAX" readonly></textarea>
+<button id="copy" type="button" disabled>Скопировать для MAX</button>
+<p id="status" role="status" aria-live="polite"></p>
+</main><script>
+'use strict';
+const area=document.getElementById('draft'), copy=document.getElementById('copy'), status=document.getElementById('status');
+const draft=new URLSearchParams(location.hash.slice(1)).get('draft')||'';
+if(draft.startsWith('📊 ИП «Неделько» • Изменения цен за ')&&draft.endsWith('https://nedelkolomkmv.ru/#prices')&&draft.length<=4096){
+  area.value=draft;copy.disabled=false;
+}else{status.textContent='Откройте черновик кнопкой под сообщением бота.';}
+copy.addEventListener('click',async()=>{
+  try{
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(area.value);}
+    else{area.focus();area.select();area.setSelectionRange(0,area.value.length);if(!document.execCommand('copy'))throw Error('copy');}
+    status.textContent='Текст скопирован. Можно вставлять в MAX.';
+  }catch{area.focus();area.select();area.setSelectionRange(0,area.value.length);status.textContent='Текст выделен. Нажмите «Скопировать» в меню телефона.';}
+});
+</script></body></html>
