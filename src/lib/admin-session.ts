@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { browserAdminStorage } from './max-admin-storage';
 
 export const VACANCY_ADMIN_LOGIN = 'admin@nedelkolomkmv.ru';
 
@@ -11,11 +12,7 @@ export const adminClient = createClient(
       persistSession: true,
       detectSessionInUrl: false,
       storageKey: 'nedelko-secure-admin',
-      storage: {
-        getItem: (key) => window.sessionStorage.getItem(key),
-        setItem: (key, value) => window.sessionStorage.setItem(key, value),
-        removeItem: (key) => window.sessionStorage.removeItem(key),
-      },
+      storage: browserAdminStorage(window),
     },
   },
 );
