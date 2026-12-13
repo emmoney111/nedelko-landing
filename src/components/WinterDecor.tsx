@@ -39,13 +39,31 @@ export function WinterHeroName({ name }: { name: string }) {
         </span>{name.slice(1)}
       </span>
       <svg className="winter-garland" viewBox="0 0 210 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs>
+          {colors.map((color, i) => (
+            <radialGradient key={color} id={`winter-glass-${i}`} cx="42%" cy="36%" r="65%">
+              <stop stopColor="#fffdf3" />
+              <stop offset=".46" stopColor={color} />
+              <stop offset="1" stopColor={color} stopOpacity=".73" />
+            </radialGradient>
+          ))}
+          {colors.map((color, i) => (
+            <radialGradient key={color} id={`winter-light-${i}`}>
+              <stop stopColor={color} stopOpacity=".64" />
+              <stop offset=".32" stopColor={color} stopOpacity=".35" />
+              <stop offset="1" stopColor={color} stopOpacity="0" />
+            </radialGradient>
+          ))}
+        </defs>
         <path d={drape} fill="none" stroke="#111a16" strokeWidth="2.7" strokeLinecap="round" />
         <path d={drape} fill="none" stroke="#6b8876" strokeWidth="1.25" strokeLinecap="round" />
         {bulbs.map(([x, y, angle], i) => (
           <g key={i} transform={`translate(${x} ${y}) rotate(${angle})`}>
-            <rect x="-1.25" y="0" width="2.5" height="3.3" rx=".65" fill="#576858" />
-            <ellipse cx="0" cy="5.6" rx="2.25" ry="3.05" fill={colors[i % 3]} className="winter-bulb" />
-            <ellipse cx="-.62" cy="4.65" rx=".65" ry=".95" fill="#fff" opacity=".8" />
+            <ellipse cx="0" cy="6" rx="8.5" ry="10" fill={`url(#winter-light-${i % 3})`} />
+            <rect x="-1.55" y="-.2" width="3.1" height="3.5" rx=".7" fill="#3c5447" />
+            <path d="M-1.1 1h2.2" stroke="#86a292" strokeWidth=".55" />
+            <path d="M-1.2 2.8C-1.8 3.9-2.65 5.2-2.65 6.35c0 1.65 1.15 2.8 2.65 2.8S2.65 8 2.65 6.35C2.65 5.2 1.8 3.9 1.2 2.8Z" fill={`url(#winter-glass-${i % 3})`} className="winter-bulb" style={{ filter: `drop-shadow(0 1px 2px ${colors[i % 3]})` }} />
+            <path d="M-.95 4.65q-.65.85-.56 1.75" fill="none" stroke="#fffdf4" strokeWidth=".6" strokeLinecap="round" opacity=".87" />
           </g>
         ))}
       </svg>
