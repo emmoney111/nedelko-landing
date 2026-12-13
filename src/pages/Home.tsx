@@ -27,7 +27,7 @@ import {
 
 import BestPriceDialog from '../components/BestPriceDialog';
 import VacanciesSection from '../components/VacanciesSection';
-import WinterDecor from '../components/WinterDecor';
+import WinterDecor, { WinterHeroName } from '../components/WinterDecor';
 import { usePrices } from '../lib/prices';
 import { openingStatus, parseSchedule, readHoursInputs } from '../lib/opening-hours';
 import {
@@ -382,7 +382,7 @@ function Hero({
             </div>
 
             <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.25rem] xl:text-6xl font-bold leading-[1.1] mb-6 animate-fade-up">
-              {contacts.orgName} —{' '}
+              <WinterHeroName name={contacts.orgName} /> —{' '}
               <span className="text-gradient-accent">
                 Приём металлолома
               </span>{' '}

@@ -1,51 +1,73 @@
-.winter-decor {
-  position: fixed;
-  inset: 0;
+.winter-hero-name,
+.winter-hatted-letter {
+  display: inline-block;
+  position: relative;
+}
+
+.winter-hero-name {
+  padding: .56em .14em .24em;
+}
+
+.winter-hero-text {
+  position: relative;
+}
+
+.winter-garland,
+.winter-hat {
+  position: absolute;
   pointer-events: none;
   user-select: none;
 }
 
 .winter-garland {
-  position: fixed;
-  z-index: 51;
-  inset-block-start: 0;
-  inset-inline: 0;
-  margin-inline: auto;
-  width: min(224px, 42vw);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 .winter-bulb {
-  filter: drop-shadow(0 1px 2px rgb(255 211 139 / 55%));
+  filter: drop-shadow(0 1px 3px rgb(255 211 139 / 68%));
+}
+
+.winter-hat {
+  inset-inline-start: -.11em;
+  inset-block-start: -.51em;
+  width: .94em;
+  height: .74em;
+  transform: rotate(-15deg);
 }
 
 .winter-snow {
-  position: absolute;
-  inset: 24px 0 0;
+  position: fixed;
+  inset: 56px 0 0;
   z-index: 20;
+  pointer-events: none;
+  user-select: none;
   overflow: hidden;
 }
 
 .winter-flake {
   position: absolute;
-  inset-block-start: -1rem;
-  color: #eef5ff;
-  opacity: .46;
-  font: normal var(--flake-size)/1 system-ui, sans-serif;
+  inset-block-start: -1.5rem;
+  width: var(--flake-size);
+  height: var(--flake-size);
+  stroke: #f0f7ff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: var(--flake-opacity);
   animation: winter-fall var(--flake-duration) var(--flake-delay) linear infinite;
 }
 
 @keyframes winter-fall {
-  0% { transform: translate3d(-4px, 0, 0); }
-  35% { transform: translate3d(3px, 35vh, 0); }
-  70% { transform: translate3d(-2px, 70vh, 0); }
-  100% { transform: translate3d(4px, calc(100vh + 1rem), 0); }
+  0% { transform: translate3d(-4px, 0, 0) rotate(0deg); }
+  45% { transform: translate3d(var(--flake-drift), 45vh, 0) rotate(32deg); }
+  100% { transform: translate3d(4px, calc(100vh + 1.5rem), 0) rotate(72deg); }
 }
 
 @media (max-width: 639px) {
-  .winter-flake:nth-child(2),
-  .winter-flake:nth-child(3),
-  .winter-flake:nth-child(6),
-  .winter-flake:nth-child(7) { display: none; }
+  .winter-flake:nth-child(n + 17) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
