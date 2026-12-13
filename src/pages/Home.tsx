@@ -27,6 +27,7 @@ import {
 
 import BestPriceDialog from '../components/BestPriceDialog';
 import VacanciesSection from '../components/VacanciesSection';
+import WinterDecor from '../components/WinterDecor';
 import { usePrices } from '../lib/prices';
 import { openingStatus, parseSchedule, readHoursInputs } from '../lib/opening-hours';
 import {
@@ -1195,6 +1196,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-black text-white overflow-x-hidden">
       <Header contacts={contacts} />
+      <WinterDecor />
 
       <main>
         <Hero contacts={contacts} />
