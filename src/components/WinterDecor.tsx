@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react';
 import './winter-decor.css';
 
+const drape = 'M1 61 C0 43 4 25 14 24 C22 23 25 26 33 25 C47 25 50 42 65 39 C78 37 83 26 94 24 C106 24 115 38 129 36 C141 34 145 22 157 23 C169 22 177 33 188 28 C194 25 200 27 203 36 Q209 48 207 59';
 const bulbs = [
-  [15, 5], [39, 9], [64, 12], [90, 14], [117, 14], [143, 12], [169, 9],
-  [194, 5], [207, 27], [196, 53], [167, 58], [134, 60], [102, 61],
-  [70, 60], [38, 57], [12, 51], [3, 29],
+  [3, 43, -21], [13, 24.3, -9], [34, 25, 12], [51, 35, -13],
+  [68, 38.2, 10], [88, 26, -8], [109, 29, 13], [128, 36, -7],
+  [149, 26, -12], [167, 25.6, 9], [187, 28.5, 6], [201, 31.7, -13],
+  [207.6, 49, 16],
 ];
 const colors = ['#ffd488', '#fa8b82', '#94dbb0'];
 const snowLanes = [4, 95, 10, 89, 22, 76, 35, 63, 7, 92, 48, 56, 16, 84, 28, 72, 43, 58, 12, 88, 18, 83, 37, 68];
@@ -24,20 +26,10 @@ export function WinterHeroName({ name }: { name: string }) {
 
   return (
     <span className="winter-hero-name">
-      <svg className="winter-garland" viewBox="0 0 210 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <path d="M15 5 Q104 23 194 5 C211 1 211 47 196 53 Q105 69 12 51 C-1 48 0 3 15 5Z" fill="none" stroke="#90a58b" strokeWidth="1.25" />
-        {bulbs.map(([x, y], i) => (
-          <g key={i}>
-            <path d={`M${x} ${y}v2.5`} stroke="#a9b79e" strokeWidth="1.5" />
-            <ellipse cx={x} cy={y + 4.7} rx="2.35" ry="3" fill={colors[i % 3]} className="winter-bulb" />
-            <circle cx={x - .6} cy={y + 4} r=".7" fill="#fff" opacity=".8" />
-          </g>
-        ))}
-      </svg>
       <span className="winter-hero-text">
         <span className="winter-hatted-letter">
           {name[0]}
-          <svg className="winter-hat" viewBox="0 0 43 34" aria-hidden="true" focusable="false">
+          <svg className="winter-hat z-10" viewBox="0 0 43 34" aria-hidden="true" focusable="false">
             <path d="M8 24C10 17 10 5 19 3c7-2 17 4 21 15l-5 3c-3-6-6-7-8-7l4 10z" fill="#e4373e" stroke="#981c27" strokeWidth="1.2" strokeLinejoin="round" />
             <path d="M12 23c2-7 2-16 8-18 4-1 7 0 10 2-8-2-12 5-12 16z" fill="#ff7375" opacity=".75" />
             <rect x="5" y="21" width="28" height="8" rx="3.7" fill="#fff9ef" />
@@ -46,6 +38,17 @@ export function WinterHeroName({ name }: { name: string }) {
           </svg>
         </span>{name.slice(1)}
       </span>
+      <svg className="winter-garland" viewBox="0 0 210 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d={drape} fill="none" stroke="#111a16" strokeWidth="2.7" strokeLinecap="round" />
+        <path d={drape} fill="none" stroke="#6b8876" strokeWidth="1.25" strokeLinecap="round" />
+        {bulbs.map(([x, y, angle], i) => (
+          <g key={i} transform={`translate(${x} ${y}) rotate(${angle})`}>
+            <rect x="-1.25" y="0" width="2.5" height="3.3" rx=".65" fill="#576858" />
+            <ellipse cx="0" cy="5.6" rx="2.25" ry="3.05" fill={colors[i % 3]} className="winter-bulb" />
+            <ellipse cx="-.62" cy="4.65" rx=".65" ry=".95" fill="#fff" opacity=".8" />
+          </g>
+        ))}
+      </svg>
     </span>
   );
 }
