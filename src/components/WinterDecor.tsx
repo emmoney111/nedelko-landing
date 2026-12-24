@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import './winter-decor.css';
 
 const drape = 'M1 61 C0 43 4 25 14 24 C22 23 25 26 33 25 C47 25 50 42 65 39 C78 37 83 26 94 24 C106 24 115 38 129 36 C141 34 145 22 157 23 C169 22 177 33 188 28 C194 25 200 27 203 36 Q209 48 207 59';
@@ -13,6 +13,7 @@ const bulbs = [
 const colors = ['#ffd488', '#fa8b82', '#94dbb0'];
 const snowLanes = [4, 95, 10, 89, 22, 76, 35, 63, 7, 92, 48, 56, 16, 84, 28, 72, 43, 58, 12, 88, 18, 83, 37, 68];
 const sizes = [15, 11, 9, 17, 8, 13, 12];
+const fireworkColors = ['#ffd07a', '#ff727d', '#72e0ba', '#9cbbff', '#eab4ff'];
 
 function isWinterSeason() {
   const date = new Intl.DateTimeFormat('en-GB', {
@@ -94,27 +95,52 @@ export function WinterHeroName({ name }: { name: string }) {
 }
 
 export default function WinterDecor() {
+  const [motionEnabled, setMotionEnabled] = useState(false);
   if (!isWinterSeason()) return null;
 
   return (
-    <div className="winter-snow" aria-hidden="true">
-      {snowLanes.map((left, index) => {
-        const duration = 17 + (index * 7) % 12;
-        return (
-          <svg key={left} className="winter-flake" viewBox="0 0 24 24" fill="none" focusable="false" style={{
-            left: `${left}%`,
-            '--flake-size': `${sizes[index % sizes.length]}px`,
-            '--flake-duration': `${duration}s`,
-            '--flake-delay': `-${(index * 8.37 + 3) % duration}s`,
-            '--flake-opacity': left < 18 || left > 82 ? '.64' : '.32',
-            '--flake-drift': index % 2 ? '13px' : '-13px',
-          } as CSSProperties}>
-            {[0, 60, 120, 180, 240, 300].map((angle) => (
-              <path key={angle} d="M12 2v10 M8.7 5.2 12 8.5l3.3-3.3" transform={`rotate(${angle} 12 12)`} />
+    <>
+      <button
+        type="button"
+        className="winter-motion-toggle"
+        aria-pressed={motionEnabled}
+        onClick={() => setMotionEnabled((enabled) => !enabled)}
+      >
+        ❄ {motionEnabled ? 'Остановить снег' : 'Включить снег'}
+      </button>
+      <div className={`winter-snow${motionEnabled ? ' winter-snow--motion' : ''}`} aria-hidden="true">
+        {snowLanes.map((left, index) => {
+          const duration = 17 + (index * 7) % 12;
+          return (
+            <svg key={left} className="winter-flake" viewBox="0 0 24 24" fill="none" focusable="false" style={{
+              left: `${left}%`,
+              '--flake-size': `${sizes[index % sizes.length]}px`,
+              '--flake-duration': `${duration}s`,
+              '--flake-delay': `-${(index * 8.37 + 3) % duration}s`,
+              '--flake-opacity': left < 18 || left > 82 ? '.64' : '.32',
+              '--flake-drift': index % 2 ? '13px' : '-13px',
+              '--flake-still-y': `${7 + (index * 31) % 88}vh`,
+            } as CSSProperties}>
+              {[0, 60, 120, 180, 240, 300].map((angle) => (
+                <path key={angle} d="M12 2v10 M8.7 5.2 12 8.5l3.3-3.3" transform={`rotate(${angle} 12 12)`} />
+              ))}
+            </svg>
+          );
+        })}
+        {[0, 1].map((burst) => (
+          <span key={burst} className={`winter-firework winter-firework--${burst + 1}`}>
+            {Array.from({ length: 14 }, (_, spark) => (
+              <span key={spark} className="winter-spark" style={{
+                '--spark-x': Math.cos((spark + burst * .5) * Math.PI / 7).toFixed(4),
+                '--spark-y': Math.sin((spark + burst * .5) * Math.PI / 7).toFixed(4),
+                '--spark-distance': spark % 3 === 0 ? '.72' : '1',
+                '--spark-color': fireworkColors[(spark + burst * 2) % fireworkColors.length],
+                '--spark-delay': `${burst * .95 + .35 + (spark % 3) * .035}s`,
+              } as CSSProperties} />
             ))}
-          </svg>
-        );
-      })}
-    </div>
+          </span>
+        ))}
+      </div>
+    </>
   );
 }
